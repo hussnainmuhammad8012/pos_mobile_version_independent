@@ -13,6 +13,7 @@ import '../../../../core/theme/app_theme.dart';
 import '../../data/models/product_summary_model.dart';
 import '../../../../features/suppliers/application/suppliers_provider.dart';
 import '../../../../features/suppliers/presentation/widgets/add_supplier_dialog.dart';
+import '../../../pos/presentation/pos_scanner_screen.dart';
 
 class AddProductDialog extends StatefulWidget {
   final ProductSummary? initialProduct;
@@ -447,13 +448,33 @@ class _AddProductDialogState extends State<AddProductDialog> {
               ),
             ),
             const SizedBox(width: 8),
+            // Auto-generate barcode
             Container(
               margin: const EdgeInsets.only(bottom: 4),
               child: IconButton(
                 icon: const Icon(LucideIcons.refreshCw),
                 onPressed: _generateInternalBarcode,
-                tooltip: 'Generate Internal Barcode',
+                tooltip: 'Auto-generate Barcode',
                 color: Theme.of(context).primaryColor,
+              ),
+            ),
+            // Scan barcode with camera
+            Container(
+              margin: const EdgeInsets.only(bottom: 4),
+              child: IconButton(
+                icon: const Icon(LucideIcons.camera),
+                tooltip: 'Scan with Camera',
+                color: Colors.teal,
+                onPressed: () {
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (_) => PosScannerScreen(
+                        onScan: (value) => setState(() => _barcodeController.text = value),
+                      ),
+                    ),
+                  );
+                },
               ),
             ),
           ],
@@ -492,6 +513,7 @@ class _AddProductDialogState extends State<AddProductDialog> {
               ),
             ),
             const SizedBox(width: 8),
+            // Auto-generate QR
             Container(
               margin: const EdgeInsets.only(bottom: 4),
               child: IconButton(
@@ -499,6 +521,25 @@ class _AddProductDialogState extends State<AddProductDialog> {
                 onPressed: _generateInternalQr,
                 tooltip: 'Generate Alphanumeric QR',
                 color: Colors.green,
+              ),
+            ),
+            // Scan QR with camera
+            Container(
+              margin: const EdgeInsets.only(bottom: 4),
+              child: IconButton(
+                icon: const Icon(LucideIcons.camera),
+                tooltip: 'Scan with Camera',
+                color: Colors.teal,
+                onPressed: () {
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (_) => PosScannerScreen(
+                        onScan: (value) => setState(() => _qrController.text = value),
+                      ),
+                    ),
+                  );
+                },
               ),
             ),
           ],
