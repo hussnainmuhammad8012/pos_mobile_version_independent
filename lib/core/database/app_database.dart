@@ -1,0 +1,115 @@
+import 'dart:io';
+import 'package:flutter/foundation.dart';
+import 'package:path/path.dart' as p;
+import 'package:sqflite/sqflite.dart';
+import 'package:sqflite_common_ffi/sqflite_ffi.dart';
+import 'package:path_provider/path_provider.dart';
+import 'migrations/migration_v2.dart';
+import 'migrations/migration_v3.dart';
+import 'migrations/migration_v4.dart';
+import 'migrations/migration_v5.dart';
+import 'migrations/migration_v6.dart';
+import 'migrations/migration_v7.dart';
+import 'migrations/migration_v8.dart';
+import 'migrations/migration_v9.dart';
+import 'migrations/migration_v10.dart';
+
+/// Centralized SQLite database initialization and access.
+class AppDatabase {
+  static const String _databaseName = 'utility_store_pos.db';
+  static const int _databaseVersion = 10;
+
+  static final AppDatabase instance = AppDatabase._();
+
+  AppDatabase._();
+
+  late Database _db;
+  bool _initialized = false;
+
+  Database get db {
+    if (!_initialized) {
+      throw StateError('Database not initialized. Call initialize() first.');
+    }
+    return _db;
+  }
+
+  Database get database => db;
+
+  Future<void> initialize() async {
+    if (_initialized) return;
+
+    String dbPath;
+
+    if (kIsWeb) {
+      throw UnsupportedError('Web is not supported for this SQLite implementation.');
+    } else if (Platform.isWindows || Platform.isLinux || Platform.isMacOS) {
+      sqfliteFfiInit();
+      final databaseFactory = databaseFactoryFfi;
+      final appDataDir = await _resolveDesktopAppDataDirectory();
+      dbPath = p.join(appDataDir.path, _databaseName);
+      
+      _db = await databaseFactory.openDatabase(
+        dbPath,
+        options: _getDatabaseOptions(),
+      );
+    } else {
+      // Mobile platforms (Android/iOS)
+      final appDataDir = await getApplicationDocumentsDirectory();
+      dbPath = p.join(appDataDir.path, _databaseName);
+      
+      _db = await openDatabase(
+        dbPath,
+        version: _databaseVersion,
+        onCreate: _getDatabaseOptions().onCreate,
+        onUpgrade: _getDatabaseOptions().onUpgrade,
+      );
+    }
+
+    _initialized = true;
+  }
+
+  OpenDatabaseOptions _getDatabaseOptions() {
+    return OpenDatabaseOptions(
+      version: _databaseVersion,
+      onCreate: (db, version) async {
+        await migrateToV2(db);
+        await migrateToV3(db);
+        await migrateToV4(db);
+        await migrateToV5(db);
+        await migrateToV6(db);
+        await migrateToV7(db);
+        await migrateToV8(db);
+        await migrateToV9(db);
+        await migrateToV10(db);
+      },
+      onUpgrade: (db, oldVersion, newVersion) async {
+        if (oldVersion < 2) await migrateToV2(db);
+        if (oldVersion < 3) await migrateToV3(db);
+        if (oldVersion < 4) await migrateToV4(db);
+        if (oldVersion < 5) await migrateToV5(db);
+        if (oldVersion < 6) await migrateToV6(db);
+        if (oldVersion < 7) await migrateToV7(db);
+        if (oldVersion < 8) await migrateToV8(db);
+        if (oldVersion < 9) await migrateToV9(db);
+        if (oldVersion < 10) await migrateToV10(db);
+      },
+    );
+  }
+
+  Future<Directory> _resolveDesktopAppDataDirectory() async {
+    final currentDir = Directory.current;
+    final dataDir = Directory(p.join(currentDir.path, 'data'));
+    if (!await dataDir.exists()) {
+      await dataDir.create(recursive: true);
+    }
+    return dataDir;
+  }
+
+  Future<void> close() async {
+    if (_initialized) {
+      await _db.close();
+      _initialized = false;
+    }
+  }
+}
+
