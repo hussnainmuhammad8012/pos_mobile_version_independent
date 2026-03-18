@@ -22,6 +22,7 @@ import '../../auth/application/auth_provider.dart';
 import '../application/pos_provider.dart';
 import 'widgets/invoice_dialog.dart';
 import 'widgets/searchable_customer_dropdown.dart';
+import 'pos_scanner_screen.dart';
 
 class PosScreen extends StatefulWidget {
   static const routeName = '/pos';
@@ -263,6 +264,35 @@ class _PosScreenState extends State<PosScreen> {
                       },
                     ),
                   ),
+                const SizedBox(width: 8),
+                // Camera scanner button
+                GestureDetector(
+                  onTap: () {
+                    final productRepo = context.read<ProductRepository>();
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) => PosScannerScreen(
+                          onScan: (barcode) async {
+                            final success = await pos.handleBarcode(barcode, productRepo);
+                            if (!success && mounted) {
+                              AppToast.show(context, title: 'Scan Error', message: pos.error ?? 'Product not found', type: ToastType.error);
+                            }
+                          },
+                        ),
+                      ),
+                    );
+                  },
+                  child: Container(
+                    width: 50,
+                    height: 50,
+                    decoration: BoxDecoration(
+                      color: theme.primaryColor,
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: const Icon(LucideIcons.camera, color: Colors.white, size: 22),
+                  ),
+                ),
                   const SizedBox(width: 12),
                   Container(
                     width: 50, height: 50,
