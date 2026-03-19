@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:google_fonts/google_fonts.dart';
+import 'package:lucide_icons/lucide_icons.dart';
 
 import '../theme/app_theme.dart';
 
@@ -37,147 +39,120 @@ class _KpiCardState extends State<KpiCard> {
     final isDark = theme.brightness == Brightness.dark;
 
     final primaryColor = theme.primaryColor;
-    final primaryAccent = widget.accentColor ?? primaryColor;
-    final bgColor = widget.softBackground ?? (widget.isPrimary 
+    final primaryAccent = widget.accentColor ?? (widget.isPrimary ? Colors.white : primaryColor);
+    
+    final backgroundColor = widget.isPrimary 
         ? null 
-        : theme.cardTheme.color);
+        : (widget.softBackground ?? theme.cardTheme.color);
     
     final textColor = widget.isPrimary ? Colors.white : theme.textTheme.displayMedium?.color;
-    final secondaryColor = widget.isPrimary ? Colors.white.withAlpha(200) : theme.colorScheme.secondary;
+    final secondaryColor = widget.isPrimary ? Colors.white.withOpacity(0.8) : theme.colorScheme.onSurface.withOpacity(0.6);
 
     return MouseRegion(
       onEnter: (_) => setState(() => _isHovered = true),
       onExit: (_) => setState(() => _isHovered = false),
       child: AnimatedContainer(
-        duration: const Duration(milliseconds: 200),
+        duration: const Duration(milliseconds: 300),
         curve: Curves.easeOutCubic,
         transform: Matrix4.identity()..scale(_isHovered ? 1.02 : 1.0),
         transformAlignment: Alignment.center,
         decoration: BoxDecoration(
-          color: widget.isPrimary ? null : bgColor,
-          borderRadius: BorderRadius.circular(AppRadius.md),
+          color: backgroundColor,
+          borderRadius: BorderRadius.circular(AppRadius.lg),
           gradient: widget.isPrimary
               ? LinearGradient(
-                  colors: [primaryAccent, primaryAccent.withAlpha(200)],
+                  colors: [primaryColor, primaryColor.withOpacity(0.8)],
                   begin: Alignment.topLeft,
                   end: Alignment.bottomRight,
                 )
               : null,
           boxShadow: [
-            if (_isHovered) ...[
-              BoxShadow(
-                color: (widget.isPrimary ? primaryAccent : Colors.black).withValues(alpha: isDark ? 0.4 : 0.08),
-                blurRadius: 40,
-                offset: const Offset(0, 12),
-                spreadRadius: -4,
-              ),
-            ] else ...[
-              BoxShadow(
-                color: Colors.black.withValues(alpha: isDark ? 0.3 : 0.04),
-                blurRadius: 20,
-                offset: const Offset(0, 4),
-                spreadRadius: -2,
-              ),
-            ],
+            BoxShadow(
+              color: (widget.isPrimary ? primaryColor : Colors.black).withOpacity(isDark ? 0.3 : 0.05),
+              blurRadius: _isHovered ? 30 : 15,
+              offset: Offset(0, _isHovered ? 12 : 6),
+            ),
           ],
           border: Border.all(
             color: _isHovered 
-                ? primaryAccent.withValues(alpha: 0.2)
-                : Colors.transparent,
-            width: 1.5,
+                ? primaryAccent.withOpacity(0.3)
+                : theme.dividerColor.withOpacity(0.1),
+            width: 1,
           ),
         ),
         child: Padding(
-          padding: const EdgeInsets.all(24.0),
+          padding: const EdgeInsets.all(20.0),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          widget.title,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: theme.textTheme.bodyMedium?.copyWith(
-                            fontWeight: FontWeight.w500,
-                            color: secondaryColor,
-                          ),
-                        ),
-                        const SizedBox(height: 12),
-                        FittedBox(
-                          fit: BoxFit.scaleDown,
-                          child: Text(
-                            widget.value,
-                            style: theme.textTheme.displayMedium?.copyWith(
-                              color: textColor,
-                              fontSize: 28,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(width: 8),
                   Container(
-                    padding: const EdgeInsets.all(12),
+                    padding: const EdgeInsets.all(10),
                     decoration: BoxDecoration(
-                      color: widget.isPrimary ? Colors.white.withAlpha(40) : (widget.accentColor ?? primaryAccent).withAlpha(30),
+                      color: widget.isPrimary 
+                          ? Colors.white.withOpacity(0.15) 
+                          : (widget.accentColor ?? primaryColor).withOpacity(0.1),
                       borderRadius: BorderRadius.circular(12),
                     ),
                     child: Icon(
                       widget.icon,
-                      size: 24,
-                      color: widget.isPrimary ? Colors.white : (widget.accentColor ?? primaryAccent),
+                      size: 20,
+                      color: widget.isPrimary ? Colors.white : (widget.accentColor ?? primaryColor),
                     ),
                   ),
+                  if (widget.trend != null)
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                      decoration: BoxDecoration(
+                        color: (widget.isTrendPositive ? AppColors.SUCCESS : AppColors.DANGER).withOpacity(0.1),
+                        borderRadius: BorderRadius.circular(20),
+                      ),
+                      child: Row(
+                        children: [
+                          Icon(
+                            widget.isTrendPositive ? LucideIcons.trendingUp : LucideIcons.trendingDown,
+                            size: 10,
+                            color: widget.isTrendPositive ? AppColors.SUCCESS : AppColors.DANGER,
+                          ),
+                          const SizedBox(width: 4),
+                          Text(
+                            widget.trend!,
+                            style: GoogleFonts.inter(
+                              fontSize: 10,
+                              fontWeight: FontWeight.bold,
+                              color: widget.isTrendPositive ? AppColors.SUCCESS : AppColors.DANGER,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
                 ],
               ),
-              if (widget.trend != null) ...[
-                const SizedBox(height: 16),
-                Row(
-                  children: [
-                    Icon(
-                      widget.isTrendPositive ? Icons.trending_up : Icons.trending_down,
-                      size: 14,
-                      color: widget.isPrimary
-                          ? Colors.white
-                          : (widget.isTrendPositive
-                              ? AppColors.SUCCESS
-                              : AppColors.DANGER),
-                    ),
-                    const SizedBox(width: 4),
-                    Text(
-                      widget.trend!,
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        fontWeight: FontWeight.w600,
-                        color: widget.isPrimary
-                            ? Colors.white
-                            : (widget.isTrendPositive
-                                ? AppColors.SUCCESS
-                                : AppColors.DANGER),
-                      ),
-                    ),
-                    const SizedBox(width: 4),
-                    Expanded(
-                      child: Text(
-                        'v last week',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          color: secondaryColor.withAlpha(180),
-                          fontSize: 11,
-                        ),
-                      ),
-                    ),
-                  ],
+              const SizedBox(height: 20),
+              Text(
+                widget.title,
+                style: GoogleFonts.inter(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                  color: secondaryColor,
+                  letterSpacing: 0.5,
                 ),
-              ],
+              ),
+              const SizedBox(height: 4),
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  widget.value,
+                  style: GoogleFonts.outfit(
+                    fontSize: 26,
+                    fontWeight: FontWeight.bold,
+                    color: textColor,
+                    letterSpacing: -0.5,
+                  ),
+                ),
+              ),
             ],
           ),
         ),

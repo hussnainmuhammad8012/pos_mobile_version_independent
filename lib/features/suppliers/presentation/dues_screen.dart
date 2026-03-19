@@ -11,6 +11,8 @@ import '../../../core/widgets/custom_text_field.dart';
 import '../../../core/widgets/toast_notification.dart';
 import '../application/suppliers_provider.dart';
 
+import 'package:google_fonts/google_fonts.dart';
+
 class DuesScreen extends StatefulWidget {
   const DuesScreen({super.key});
 
@@ -40,18 +42,11 @@ class _DuesScreenState extends State<DuesScreen> {
     final debtors = provider.filteredSuppliers.where((s) => s.currentDue > 0).toList();
     final totalDues = debtors.fold(0.0, (sum, s) => sum + s.currentDue);
 
-    return Column(
-      children: [
-        const GlassHeader(
-          title: 'Dues Management',
-          subtitle: 'Track outstanding balances and payments to suppliers',
-        ),
-        Expanded(
-          child: isMobile 
-            ? _buildMobileLayout(context, debtors, totalDues, provider)
-            : _buildDesktopLayout(context, debtors, totalDues, provider),
-        ),
-      ],
+    return Scaffold(
+      backgroundColor: Colors.transparent,
+      body: isMobile 
+        ? _buildMobileLayout(context, debtors, totalDues, provider)
+        : _buildDesktopLayout(context, debtors, totalDues, provider),
     );
   }
 
@@ -59,52 +54,41 @@ class _DuesScreenState extends State<DuesScreen> {
     return Column(
       children: [
         Padding(
-          padding: const EdgeInsets.all(16.0),
+          padding: const EdgeInsets.fromLTRB(20, 24, 20, 0),
           child: _buildTotalSummary(context, totalDues),
         ),
         Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16.0),
-          child: CustomTextField(
-            hint: 'Search suppliers...',
-            prefixIcon: LucideIcons.search,
-            onChanged: (v) => provider.setSearchQuery(v),
+          padding: const EdgeInsets.fromLTRB(20, 24, 20, 16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('Payable Management', style: GoogleFonts.outfit(fontSize: 18, fontWeight: FontWeight.bold)),
+              const SizedBox(height: 16),
+              TextField(
+                onChanged: (v) => provider.setSearchQuery(v),
+                decoration: InputDecoration(
+                  hintText: 'Search suppliers...',
+                  prefixIcon: const Icon(LucideIcons.search, size: 18),
+                  filled: true,
+                  fillColor: Theme.of(context).colorScheme.surface,
+                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: BorderSide.none),
+                ),
+              ),
+            ],
           ),
         ),
-        const SizedBox(height: 16),
         Expanded(
           child: debtors.isEmpty
               ? _buildEmptyState(context)
               : ListView.separated(
-                  padding: const EdgeInsets.all(16),
+                  padding: const EdgeInsets.fromLTRB(20, 0, 20, 100),
                   itemCount: debtors.length,
                   separatorBuilder: (_, __) => const SizedBox(height: 12),
                   itemBuilder: (context, index) {
                     final s = debtors[index];
-                    return ModernCard(
+                    return _SupplierDueCard(
+                      supplier: s,
                       onTap: () => Navigator.push(context, MaterialPageRoute(builder: (context) => _SupplierMobileLedgerScreen(supplier: s))),
-                      padding: const EdgeInsets.all(16),
-                      child: Row(
-                        children: [
-                          CircleAvatar(
-                            backgroundColor: Theme.of(context).primaryColor.withAlpha(30),
-                            child: Text(s.name[0].toUpperCase(), style: TextStyle(color: Theme.of(context).primaryColor, fontWeight: FontWeight.bold)),
-                          ),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(s.name, style: const TextStyle(fontWeight: FontWeight.bold)),
-                                Text(s.phone ?? 'No phone', style: Theme.of(context).textTheme.bodySmall),
-                              ],
-                            ),
-                          ),
-                          Text(
-                            'Rs ${NumberFormat('#,##0').format(s.currentDue)}',
-                            style: const TextStyle(color: AppColors.WARNING, fontWeight: FontWeight.bold),
-                          ),
-                        ],
-                      ),
                     );
                   },
                 ),
@@ -196,23 +180,36 @@ class _DuesScreenState extends State<DuesScreen> {
   }
 
   Widget _buildTotalSummary(BuildContext context, double totalDues) {
-    return ModernCard(
-      backgroundColor: AppColors.WARNING.withValues(alpha: 0.1),
-      borderColor: AppColors.WARNING.withValues(alpha: 0.3),
+    return Container(
+      padding: const EdgeInsets.all(24),
+      decoration: BoxDecoration(
+        color: AppColors.WARNING.withOpacity(0.05),
+        borderRadius: BorderRadius.circular(24),
+        border: Border.all(color: AppColors.WARNING.withOpacity(0.1)),
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [
+            AppColors.WARNING.withOpacity(0.08),
+            AppColors.WARNING.withOpacity(0.02),
+          ],
+        ),
+      ),
       child: Row(
         children: [
           Container(
             padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(color: AppColors.WARNING.withValues(alpha: 0.2), shape: BoxShape.circle),
-            child: const Icon(LucideIcons.alertTriangle, color: AppColors.WARNING),
+            decoration: BoxDecoration(color: AppColors.WARNING.withOpacity(0.15), shape: BoxShape.circle),
+            child: const Icon(LucideIcons.alertTriangle, color: AppColors.WARNING, size: 24),
           ),
-          const SizedBox(width: 16),
+          const SizedBox(width: 20),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text('Total Supplier Dues', style: TextStyle(fontSize: 13, color: AppColors.WARNING, fontWeight: FontWeight.bold)),
-                Text('Rs ${NumberFormat('#,##0').format(totalDues)}', style: Theme.of(context).textTheme.headlineSmall?.copyWith(color: AppColors.WARNING, fontWeight: FontWeight.bold)),
+                Text('Total Pending Dues', style: GoogleFonts.inter(fontSize: 12, color: AppColors.WARNING, fontWeight: FontWeight.bold, letterSpacing: 0.5)),
+                const SizedBox(height: 4),
+                Text('Rs ${NumberFormat('#,##0').format(totalDues)}', style: GoogleFonts.outfit(fontSize: 28, color: AppColors.WARNING, fontWeight: FontWeight.bold)),
               ],
             ),
           ),
@@ -245,7 +242,11 @@ class _SupplierMobileLedgerScreen extends StatelessWidget {
     final currentSupplier = provider.suppliers.firstWhere((s) => s.id == supplier.id, orElse: () => supplier);
     
     return Scaffold(
-      appBar: AppBar(title: Text(supplier.name)),
+      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
+      appBar: AppBar(
+        title: Text(supplier.name, style: GoogleFonts.outfit(fontWeight: FontWeight.bold)),
+        centerTitle: true,
+      ),
       body: _SupplierDuesLedgerView(supplier: currentSupplier),
     );
   }
@@ -302,94 +303,148 @@ class _SupplierDuesLedgerViewState extends State<_SupplierDuesLedgerView> {
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.all(24.0),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+    final theme = Theme.of(context);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Container(
+          padding: const EdgeInsets.all(24),
+          decoration: BoxDecoration(
+            color: theme.colorScheme.surface,
+            borderRadius: BorderRadius.circular(24),
+            border: Border.all(color: theme.dividerColor.withOpacity(0.05)),
+          ),
+          child: Row(
             children: [
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(widget.supplier.name, style: Theme.of(context).textTheme.headlineMedium),
-                  Text('Pending Payable: Rs ${widget.supplier.currentDue.toStringAsFixed(2)}', 
-                    style: const TextStyle(color: AppColors.WARNING, fontSize: 18, fontWeight: FontWeight.bold)
-                  ),
-                ],
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('Current Balance', style: GoogleFonts.inter(fontSize: 12, color: theme.colorScheme.onSurface.withOpacity(0.6))),
+                    const SizedBox(height: 4),
+                    Text('Rs ${NumberFormat('#,##0.00').format(widget.supplier.currentDue)}', 
+                      style: GoogleFonts.outfit(color: AppColors.WARNING, fontSize: 24, fontWeight: FontWeight.bold)
+                    ),
+                  ],
+                ),
               ),
-              ElevatedButton.icon(
+              ElevatedButton(
                 onPressed: () => _showPaymentDialog(context),
-                icon: const Icon(LucideIcons.banknote),
-                label: const Text('Record Payment'),
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: AppColors.darkBackground,
+                  backgroundColor: theme.colorScheme.primary,
                   foregroundColor: Colors.white,
+                  padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                  elevation: 0,
+                ),
+                child: Row(
+                  children: [
+                    const Icon(LucideIcons.banknote, size: 18),
+                    const SizedBox(width: 8),
+                    Text('Pay Now', style: GoogleFonts.inter(fontWeight: FontWeight.bold)),
+                  ],
                 ),
               ),
             ],
           ),
-          const SizedBox(height: 32),
-          Text('Ledger History', style: Theme.of(context).textTheme.titleLarge),
-          const SizedBox(height: 16),
-          Expanded(
-            child: _isLoading
-                ? const Center(child: CircularProgressIndicator())
-                : (_ledgers == null || _ledgers!.isEmpty)
-                    ? const Center(child: Text('No purchase/payment history found'))
-                    : ListView.separated(
-                        itemCount: _ledgers!.length,
-                        separatorBuilder: (_, __) => const Divider(),
-                        itemBuilder: (context, index) {
-                          final entry = _ledgers![index];
-                          final isPurchase = entry.type == 'PURCHASE';
-                          
-                          // Check if overdue
-                          final isOverdue = isPurchase && entry.dueDate != null && DateTime.now().isAfter(entry.dueDate!);
-                          
-                          return ListTile(
-                            leading: Icon(
-                              isPurchase ? LucideIcons.shoppingCart : LucideIcons.checkCircle2,
-                              color: isPurchase ? AppColors.WARNING : Colors.green,
-                            ),
-                            title: Row(
-                              children: [
-                                Text(isPurchase ? 'Stock Purchased' : 'Payment Sent'),
-                                if (isOverdue) ...[
-                                  const SizedBox(width: 8),
-                                  Container(
-                                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                                    decoration: BoxDecoration(
-                                      color: AppColors.DANGER.withValues(alpha: 0.1),
-                                      borderRadius: BorderRadius.circular(4),
-                                    ),
-                                    child: const Text('OVERDUE', style: TextStyle(color: AppColors.DANGER, fontSize: 10, fontWeight: FontWeight.bold)),
-                                  )
-                                ]
-                              ],
-                            ),
-                            subtitle: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(DateFormat('MMM dd, yyyy HH:mm').format(entry.createdAt)),
-                                if (isPurchase && entry.dueDate != null)
-                                  Text('Due by: ${DateFormat('MMM dd, yyyy').format(entry.dueDate!)}', 
-                                    style: TextStyle(color: isOverdue ? AppColors.DANGER : null, fontWeight: isOverdue ? FontWeight.bold : null)
-                                  ),
-                              ],
-                            ),
-                            trailing: Text(
-                              '${isPurchase ? "+" : "-"} Rs ${entry.amount.toStringAsFixed(2)}',
-                              style: TextStyle(
-                                fontWeight: FontWeight.bold,
-                                color: isPurchase ? AppColors.WARNING : Colors.green,
+        ),
+        const SizedBox(height: 32),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 4),
+          child: Text('Dues Ledger', style: GoogleFonts.outfit(fontSize: 18, fontWeight: FontWeight.bold)),
+        ),
+        const SizedBox(height: 16),
+        Expanded(
+          child: _isLoading
+              ? const Center(child: CircularProgressIndicator())
+              : (_ledgers == null || _ledgers!.isEmpty)
+                  ? _buildEmptyLedger(context)
+                  : ListView.separated(
+                      padding: const EdgeInsets.only(bottom: 40),
+                      itemCount: _ledgers!.length,
+                      separatorBuilder: (_, __) => const SizedBox(height: 12),
+                      itemBuilder: (context, index) {
+                        final entry = _ledgers![index];
+                        final isPurchase = entry.type == 'PURCHASE';
+                        final isOverdue = isPurchase && entry.dueDate != null && DateTime.now().isAfter(entry.dueDate!);
+                        
+                        return Container(
+                          padding: const EdgeInsets.all(16),
+                          decoration: BoxDecoration(
+                            color: theme.colorScheme.surface,
+                            borderRadius: BorderRadius.circular(18),
+                            border: Border.all(color: theme.dividerColor.withOpacity(0.05)),
+                          ),
+                          child: Row(
+                            children: [
+                              Container(
+                                padding: const EdgeInsets.all(10),
+                                decoration: BoxDecoration(
+                                  color: (isPurchase ? AppColors.WARNING : AppColors.ROYAL_ACCENT).withOpacity(0.1),
+                                  shape: BoxShape.circle,
+                                ),
+                                child: Icon(
+                                  isPurchase ? LucideIcons.shoppingCart : LucideIcons.checkCircle2,
+                                  color: isPurchase ? AppColors.WARNING : AppColors.ROYAL_ACCENT,
+                                  size: 18,
+                                ),
                               ),
-                            ),
-                          );
-                        },
-                      ),
-          ),
+                              const SizedBox(width: 16),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Row(
+                                      children: [
+                                        Text(isPurchase ? 'Inventory Purchase' : 'Payment Dispatched', style: GoogleFonts.inter(fontWeight: FontWeight.bold)),
+                                        if (isOverdue) ...[
+                                          const SizedBox(width: 8),
+                                          Container(
+                                            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                            decoration: BoxDecoration(color: AppColors.DANGER.withOpacity(0.1), borderRadius: BorderRadius.circular(4)),
+                                            child: Text('OVERDUE', style: GoogleFonts.inter(color: AppColors.DANGER, fontSize: 8, fontWeight: FontWeight.bold)),
+                                          ),
+                                        ],
+                                      ],
+                                    ),
+                                    const SizedBox(height: 2),
+                                    Text(DateFormat('MMM dd, yyyy • HH:mm').format(entry.createdAt), style: GoogleFonts.inter(fontSize: 11, color: theme.colorScheme.onSurface.withOpacity(0.5))),
+                                  ],
+                                ),
+                              ),
+                              Column(
+                                crossAxisAlignment: CrossAxisAlignment.end,
+                                children: [
+                                  Text(
+                                    '${isPurchase ? "+" : "-"} Rs ${NumberFormat('#,##0').format(entry.amount)}',
+                                    style: GoogleFonts.outfit(
+                                      fontWeight: FontWeight.bold,
+                                      color: isPurchase ? AppColors.WARNING : AppColors.ROYAL_ACCENT,
+                                      fontSize: 16,
+                                    ),
+                                  ),
+                                  if (isPurchase && entry.dueDate != null)
+                                    Text('Due: ${DateFormat('MMM dd').format(entry.dueDate!)}', style: GoogleFonts.inter(fontSize: 10, color: isOverdue ? AppColors.DANGER : theme.colorScheme.onSurface.withOpacity(0.4))),
+                                ],
+                              ),
+                            ],
+                          ),
+                        );
+                      },
+                    ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildEmptyLedger(BuildContext context) {
+    return Center(
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Icon(LucideIcons.scrollText, size: 48, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.1)),
+          const SizedBox(height: 16),
+          Text('No ledger entries found.', style: GoogleFonts.inter(color: Theme.of(context).colorScheme.onSurface.withOpacity(0.4))),
         ],
       ),
     );
@@ -458,6 +513,75 @@ class _SupplierDuesLedgerViewState extends State<_SupplierDuesLedgerView> {
             child: const Text('Confirm Payment'),
           ),
         ],
+      ),
+    );
+  }
+}
+
+class _SupplierDueCard extends StatelessWidget {
+  final Supplier supplier;
+  final VoidCallback onTap;
+
+  const _SupplierDueCard({required this.supplier, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(20),
+      child: Container(
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          color: theme.colorScheme.surface,
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(color: theme.dividerColor.withOpacity(0.05)),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withOpacity(0.02),
+              blurRadius: 10,
+              offset: const Offset(0, 4),
+            ),
+          ],
+        ),
+        child: Row(
+          children: [
+            Container(
+              width: 48,
+              height: 48,
+              decoration: BoxDecoration(
+                color: theme.colorScheme.primary.withOpacity(0.1),
+                shape: BoxShape.circle,
+              ),
+              child: Center(
+                child: Text(
+                  supplier.name[0].toUpperCase(),
+                  style: GoogleFonts.outfit(color: theme.colorScheme.primary, fontWeight: FontWeight.bold, fontSize: 18),
+                ),
+              ),
+            ),
+            const SizedBox(width: 16),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(supplier.name, style: GoogleFonts.outfit(fontWeight: FontWeight.bold, fontSize: 16)),
+                  const SizedBox(height: 2),
+                  Text(supplier.phone ?? 'No phone', style: GoogleFonts.inter(fontSize: 12, color: theme.colorScheme.onSurface.withOpacity(0.5))),
+                ],
+              ),
+            ),
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                Text('Rs ${NumberFormat('#,##0').format(supplier.currentDue)}', 
+                  style: GoogleFonts.outfit(color: AppColors.WARNING, fontWeight: FontWeight.bold, fontSize: 16)
+                ),
+                Text('Payable', style: GoogleFonts.inter(fontSize: 10, color: AppColors.WARNING.withOpacity(0.6))),
+              ],
+            ),
+          ],
+        ),
       ),
     );
   }

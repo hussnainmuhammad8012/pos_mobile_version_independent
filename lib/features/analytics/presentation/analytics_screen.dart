@@ -1,5 +1,6 @@
 import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
+import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
 import 'package:lucide_icons/lucide_icons.dart';
 import 'package:provider/provider.dart';
@@ -32,104 +33,65 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
 
     return provider.isLoading && provider.revenueTrend.isEmpty
         ? const Center(child: CircularProgressIndicator())
-        : Column(
-            children: [
-              GlassHeader(
-                title: 'Analytics',
-                subtitle: 'Deep dive into your store performance',
-                actions: [
-                  ElevatedButton.icon(
-                    onPressed: () => _showExportDialog(context, provider, settings),
-                    icon: const Icon(LucideIcons.download),
-                    label: const Text('Export Report'),
-                  ),
+        : Scaffold(
+            backgroundColor: Colors.transparent,
+            body: RefreshIndicator(
+              onRefresh: provider.refreshData,
+              child: ListView(
+                padding: const EdgeInsets.fromLTRB(20, 24, 20, 100),
+                children: [
+                  _buildSectionHeader(context, 'Business Performance', onExport: () => _showExportDialog(context, provider, settings)),
+                  const SizedBox(height: 16),
+                  _buildFinancialGrid(context, kpi),
+                  const SizedBox(height: 32),
+                  _buildSectionHeader(context, 'Revenue Analytics'),
+                  const SizedBox(height: 16),
+                  _RevenueChartCard(trend: provider.revenueTrend),
+                  const SizedBox(height: 32),
+                  _buildSectionHeader(context, 'Category performance'),
+                  const SizedBox(height: 16),
+                  _TopCategoriesCard(categories: provider.salesByCategory),
+                  const SizedBox(height: 32),
+                  _buildSectionHeader(context, 'Most Wanted Products'),
+                  const SizedBox(height: 16),
+                  _TopProductsTableCard(products: provider.topProducts),
                 ],
               ),
-              Expanded(
-                child: RefreshIndicator(
-                  onRefresh: provider.refreshData,
-                  child: ListView(
-                    padding: const EdgeInsets.all(24.0),
-                    children: [
-                      Row(
-                        children: [
-                          Expanded(
-                            child: KpiCard(
-                              title: 'Total Revenue',
-                              value: _currencyFormat.format(kpi.totalRevenue),
-                              icon: LucideIcons.indianRupee,
-                              accentColor: AppColors.primary,
-                            ),
-                          ),
-                          const SizedBox(width: 24),
-                          Expanded(
-                            child: KpiCard(
-                              title: 'Net Profit',
-                              value: _currencyFormat.format(kpi.netProfit),
-                              icon: LucideIcons.trendingUp,
-                              accentColor: AppColors.SUCCESS,
-                            ),
-                          ),
-                          const SizedBox(width: 24),
-                          Expanded(
-                            child: KpiCard(
-                              title: 'Total Cost',
-                              value: _currencyFormat.format(kpi.totalCost),
-                              icon: LucideIcons.shoppingBag,
-                              accentColor: Colors.orange,
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 24),
-                      Row(
-                        children: [
-                          Expanded(
-                            child: KpiCard(
-                              title: 'Customer Credits',
-                              value: _currencyFormat.format(kpi.totalCreditToCollect),
-                              icon: LucideIcons.users,
-                              accentColor: AppColors.INFO,
-                            ),
-                          ),
-                          const SizedBox(width: 24),
-                          Expanded(
-                            child: KpiCard(
-                              title: 'Supplier Dues',
-                              value: _currencyFormat.format(kpi.totalSupplierDues),
-                              icon: LucideIcons.wallet,
-                              accentColor: AppColors.WARNING,
-                            ),
-                          ),
-                          const SizedBox(width: 24),
-                          const Expanded(child: SizedBox()), // empty slot
-                        ],
-                      ),
-                      const SizedBox(height: 24),
-                      Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Expanded(
-                            flex: 2,
-                            child: _RevenueChartCard(trend: provider.revenueTrend),
-                          ),
-                          const SizedBox(width: 24),
-                          Expanded(
-                            flex: 1,
-                            child: _TopCategoriesCard(categories: provider.salesByCategory),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 24),
-                      _TopProductsTableCard(products: provider.topProducts),
-                    ],
-                  ),
-                ),
-              ),
-            ],
+            ),
           );
   }
 
+  Widget _buildSectionHeader(BuildContext context, String title, {VoidCallback? onExport}) {
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      children: [
+        Text(title, style: GoogleFonts.outfit(fontSize: 18, fontWeight: FontWeight.bold)),
+        if (onExport != null)
+          IconButton(
+            onPressed: onExport,
+            icon: const Icon(LucideIcons.download, size: 20),
+            tooltip: 'Export Report',
+          ),
+      ],
+    );
+  }
+
+  Widget _buildFinancialGrid(BuildContext context, dynamic kpi) {
+    return GridView.count(
+      shrinkWrap: true,
+      physics: const NeverScrollableScrollPhysics(),
+      crossAxisCount: 2,
+      mainAxisSpacing: 12,
+      crossAxisSpacing: 12,
+      childAspectRatio: 1.4,
+      children: [
+        _ModernStatCard(title: 'Revenue', value: _currencyFormat.format(kpi.totalRevenue), icon: LucideIcons.indianRupee, color: AppColors.primary),
+        _ModernStatCard(title: 'Profit', value: _currencyFormat.format(kpi.netProfit), icon: LucideIcons.trendingUp, color: AppColors.SUCCESS),
+        _ModernStatCard(title: 'Total Cost', value: _currencyFormat.format(kpi.totalCost), icon: LucideIcons.shoppingBag, color: Colors.orange),
+        _ModernStatCard(title: 'Credits', value: _currencyFormat.format(kpi.totalCreditToCollect), icon: LucideIcons.users, color: AppColors.INFO),
+      ],
+    );
+  }
   void _showExportDialog(BuildContext context, AnalyticsProvider provider, SettingsProvider settings) {
     showDialog(
       context: context,
@@ -423,6 +385,77 @@ class _TopProductsTableCard extends StatelessWidget {
             );
           }).toList(),
         ),
+      ),
+    );
+  }
+}
+
+class _ModernStatCard extends StatelessWidget {
+  final String title;
+  final String value;
+  final IconData icon;
+  final Color color;
+
+  const _ModernStatCard({
+    required this.title,
+    required this.value,
+    required this.icon,
+    required this.color,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: theme.colorScheme.surface,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: theme.dividerColor.withOpacity(0.05)),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withOpacity(0.02),
+            blurRadius: 10,
+            offset: const Offset(0, 4),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Container(
+            padding: const EdgeInsets.all(8),
+            decoration: BoxDecoration(
+              color: color.withOpacity(0.1),
+              shape: BoxShape.circle,
+            ),
+            child: Icon(icon, color: color, size: 16),
+          ),
+          const SizedBox(height: 12),
+          Text(
+            title,
+            style: GoogleFonts.inter(
+              fontSize: 10,
+              fontWeight: FontWeight.w600,
+              color: theme.colorScheme.onSurface.withOpacity(0.5),
+            ),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
+          const SizedBox(height: 4),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(
+              value,
+              style: GoogleFonts.outfit(
+                fontSize: 18,
+                fontWeight: FontWeight.bold,
+                color: theme.colorScheme.onSurface,
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }

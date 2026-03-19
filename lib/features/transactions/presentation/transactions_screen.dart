@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
 import 'package:lucide_icons/lucide_icons.dart';
 import 'package:provider/provider.dart';
@@ -21,34 +22,32 @@ class TransactionsScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final isMobile = MediaQuery.of(context).size.width < 800;
     
-    return Column(
-      children: [
-        const GlassHeader(
-          title: 'Transactions',
-          subtitle: 'View and filter your store sales history',
-        ),
-        Expanded(
-          child: Consumer<TransactionsProvider>(
-            builder: (context, provider, child) {
-              return ListView(
-                padding: EdgeInsets.all(isMobile ? 12 : 24),
-                children: [
-                  _buildFilters(context, provider, isMobile),
-                  const SizedBox(height: 24),
-                  if (provider.isLoading)
-                    const Center(child: CircularProgressIndicator())
-                  else if (provider.transactions.isEmpty)
-                    _buildEmptyState(context)
-                  else
-                    isMobile 
-                      ? _buildTransactionsList(context, provider)
-                      : _buildTransactionsTable(context, provider),
-                ],
-              );
-            },
-          ),
-        ),
-      ],
+    return Scaffold(
+      backgroundColor: Colors.transparent,
+      body: Consumer<TransactionsProvider>(
+        builder: (context, provider, child) {
+          return ListView(
+            padding: EdgeInsets.fromLTRB(
+              isMobile ? 20 : 24,
+              isMobile ? 24 : 24,
+              isMobile ? 20 : 24,
+              100,
+            ),
+            children: [
+              _buildFilters(context, provider, isMobile),
+              const SizedBox(height: 24),
+              if (provider.isLoading)
+                const Center(child: CircularProgressIndicator())
+              else if (provider.transactions.isEmpty)
+                _buildEmptyState(context)
+              else
+                isMobile 
+                  ? _buildTransactionsList(context, provider)
+                  : _buildTransactionsTable(context, provider),
+            ],
+          );
+        },
+      ),
     );
   }
 
@@ -57,27 +56,28 @@ class TransactionsScreen extends StatelessWidget {
     
     Widget filterRow = SingleChildScrollView(
       scrollDirection: Axis.horizontal,
+      physics: const BouncingScrollPhysics(),
       child: Row(
         children: [
-          _FilterChip(
+          _ModernFilterChip(
             label: 'Today',
             isSelected: provider.currentFilter == TransactionFilter.today,
             onTap: () => provider.setFilter(TransactionFilter.today),
           ),
           const SizedBox(width: 8),
-          _FilterChip(
+          _ModernFilterChip(
             label: 'Last 7 Days',
             isSelected: provider.currentFilter == TransactionFilter.last7Days,
             onTap: () => provider.setFilter(TransactionFilter.last7Days),
           ),
           const SizedBox(width: 8),
-          _FilterChip(
+          _ModernFilterChip(
             label: 'Last 30 Days',
             isSelected: provider.currentFilter == TransactionFilter.lastMonth,
             onTap: () => provider.setFilter(TransactionFilter.lastMonth),
           ),
           const SizedBox(width: 8),
-          _FilterChip(
+          _ModernFilterChip(
             label: provider.currentFilter == TransactionFilter.custom && provider.customRange != null
                 ? '${DateFormat('MMM dd').format(provider.customRange!.start)} - ${DateFormat('MMM dd').format(provider.customRange!.end)}'
                 : 'Custom Range',
@@ -100,8 +100,8 @@ class TransactionsScreen extends StatelessWidget {
     if (isMobile) {
       return Column(
         children: [
-          ModernCard(padding: const EdgeInsets.all(12), child: filterRow),
-          const SizedBox(height: 12),
+          filterRow,
+          const SizedBox(height: 16),
           Row(
             children: [
               Expanded(
@@ -121,8 +121,6 @@ class TransactionsScreen extends StatelessWidget {
                   },
                 ),
               ),
-              const SizedBox(width: 12),
-              Text('${provider.transactions.length}', style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold)),
             ],
           ),
         ],
@@ -156,7 +154,7 @@ class TransactionsScreen extends StatelessWidget {
           const SizedBox(width: 16),
           Text(
             '${provider.transactions.length} Transactions Found',
-            style: theme.textTheme.bodySmall,
+            style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.bold, color: theme.colorScheme.primary),
           ),
         ],
       ),
@@ -164,53 +162,14 @@ class TransactionsScreen extends StatelessWidget {
   }
 
   Widget _buildTransactionsList(BuildContext context, TransactionsProvider provider) {
-    final currencyFormat = NumberFormat.currency(symbol: 'Rs ', decimalDigits: 2);
-    
     return ListView.separated(
       shrinkWrap: true,
       physics: const NeverScrollableScrollPhysics(),
       itemCount: provider.transactions.length,
-      separatorBuilder: (_, __) => const SizedBox(height: 12),
+      separatorBuilder: (_, __) => const SizedBox(height: 16),
       itemBuilder: (context, index) {
         final tx = provider.transactions[index];
-        return ModernCard(
-          padding: const EdgeInsets.all(16),
-          onTap: () => Navigator.push(context, MaterialPageRoute(builder: (context) => TransactionDetailsScreen(transaction: tx))),
-          child: Column(
-            children: [
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Text(tx.invoiceNumber, style: const TextStyle(fontWeight: FontWeight.bold)),
-                  BadgeWidget(
-                    label: tx.paymentStatus,
-                    type: tx.paymentStatus.toLowerCase() == 'completed' ? BadgeType.success : BadgeType.warning,
-                  ),
-                ],
-              ),
-              const Divider(height: 24),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(tx.customerName ?? 'Walk-in', style: const TextStyle(fontWeight: FontWeight.w600)),
-                      Text(DateFormat('MMM dd, hh:mm a').format(tx.createdAt), style: const TextStyle(color: Colors.grey, fontSize: 12)),
-                    ],
-                  ),
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.end,
-                    children: [
-                      Text(currencyFormat.format(tx.finalAmount), style: TextStyle(fontWeight: FontWeight.bold, color: Theme.of(context).primaryColor)),
-                      Text(tx.paymentMethod.toUpperCase(), style: const TextStyle(fontSize: 10, fontWeight: FontWeight.bold)),
-                    ],
-                  ),
-                ],
-              ),
-            ],
-          ),
-        );
+        return _TransactionMobileCard(tx: tx);
       },
     );
   }
@@ -290,27 +249,30 @@ class TransactionsScreen extends StatelessWidget {
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
             Container(
-              padding: const EdgeInsets.all(24),
+              padding: const EdgeInsets.all(32),
               decoration: BoxDecoration(
-                color: theme.primaryColor.withValues(alpha: 0.05),
+                color: theme.colorScheme.primary.withOpacity(0.05),
                 shape: BoxShape.circle,
               ),
               child: Icon(
                 LucideIcons.receipt,
                 size: 64,
-                color: theme.primaryColor.withValues(alpha: 0.2),
+                color: theme.colorScheme.primary.withOpacity(0.2),
               ),
             ),
-            const SizedBox(height: 24),
+            const SizedBox(height: 32),
             Text(
               'No Transactions Found',
-              style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold),
+              style: GoogleFonts.outfit(fontWeight: FontWeight.bold, fontSize: 22),
             ),
-            const SizedBox(height: 8),
-            Text(
-              'Try adjusting your filters or choose a different date range.',
-              style: theme.textTheme.bodyMedium?.copyWith(color: theme.colorScheme.secondary),
-              textAlign: TextAlign.center,
+            const SizedBox(height: 12),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 48),
+              child: Text(
+                'Try adjusting your filters or choose a different date range to see your store records.',
+                style: GoogleFonts.inter(color: theme.colorScheme.onSurface.withOpacity(0.5), height: 1.5),
+                textAlign: TextAlign.center,
+              ),
             ),
           ],
         ),
@@ -319,12 +281,129 @@ class TransactionsScreen extends StatelessWidget {
   }
 }
 
-class _FilterChip extends StatelessWidget {
+class _TransactionMobileCard extends StatelessWidget {
+  final dynamic tx;
+  const _TransactionMobileCard({required this.tx});
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final currencyFormat = NumberFormat.currency(symbol: 'Rs ', decimalDigits: 0);
+    final isCompleted = tx.paymentStatus.toLowerCase() == 'completed';
+
+    return Container(
+      decoration: BoxDecoration(
+        color: theme.colorScheme.surface,
+        borderRadius: BorderRadius.circular(24),
+        border: Border.all(color: theme.dividerColor.withOpacity(0.05)),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withOpacity(0.03),
+            blurRadius: 10,
+            offset: const Offset(0, 4),
+          ),
+        ],
+      ),
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: () => Navigator.push(context, MaterialPageRoute(builder: (context) => TransactionDetailsScreen(transaction: tx))),
+          borderRadius: BorderRadius.circular(24),
+          child: Padding(
+            padding: const EdgeInsets.all(16.0),
+            child: Column(
+              children: [
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                      decoration: BoxDecoration(
+                        color: theme.colorScheme.primary.withOpacity(0.08),
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      child: Text(
+                        tx.invoiceNumber,
+                        style: GoogleFonts.inter(fontWeight: FontWeight.bold, fontSize: 12, color: theme.colorScheme.primary),
+                      ),
+                    ),
+                    BadgeWidget(
+                      label: tx.paymentStatus,
+                      type: isCompleted ? BadgeType.success : BadgeType.warning,
+                    ),
+                  ],
+                ),
+                const Padding(
+                  padding: EdgeInsets.symmetric(vertical: 12),
+                  child: Divider(height: 1),
+                ),
+                Row(
+                  children: [
+                    Container(
+                      width: 44,
+                      height: 44,
+                      decoration: BoxDecoration(
+                        color: theme.colorScheme.primary.withOpacity(0.05),
+                        shape: BoxShape.circle,
+                      ),
+                      child: Icon(LucideIcons.user, size: 20, color: theme.colorScheme.primary),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            tx.customerName ?? 'Walk-in Customer',
+                            style: GoogleFonts.outfit(fontWeight: FontWeight.bold, fontSize: 16),
+                          ),
+                          Text(
+                            DateFormat('MMM dd, yyyy • hh:mm a').format(tx.createdAt),
+                            style: GoogleFonts.inter(color: theme.colorScheme.onSurface.withOpacity(0.5), fontSize: 12),
+                          ),
+                        ],
+                      ),
+                    ),
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.end,
+                      children: [
+                        Text(
+                          currencyFormat.format(tx.finalAmount),
+                          style: GoogleFonts.outfit(fontWeight: FontWeight.bold, color: theme.colorScheme.primary, fontSize: 18),
+                        ),
+                        Row(
+                          children: [
+                            Icon(
+                              tx.paymentMethod == 'CASH' ? LucideIcons.banknote : LucideIcons.creditCard,
+                              size: 12,
+                              color: theme.colorScheme.onSurface.withOpacity(0.4),
+                            ),
+                            const SizedBox(width: 4),
+                            Text(
+                              tx.paymentMethod.toUpperCase(),
+                              style: GoogleFonts.inter(fontSize: 10, fontWeight: FontWeight.bold, color: theme.colorScheme.onSurface.withOpacity(0.4)),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _ModernFilterChip extends StatelessWidget {
   final String label;
   final bool isSelected;
   final VoidCallback onTap;
 
-  const _FilterChip({
+  const _ModernFilterChip({
     required this.label,
     required this.isSelected,
     required this.onTap,
@@ -335,23 +414,23 @@ class _FilterChip extends StatelessWidget {
     final theme = Theme.of(context);
     return InkWell(
       onTap: onTap,
-      borderRadius: BorderRadius.circular(8),
+      borderRadius: BorderRadius.circular(12),
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 200),
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
         decoration: BoxDecoration(
-          color: isSelected ? theme.primaryColor : Colors.transparent,
-          borderRadius: BorderRadius.circular(8),
+          color: isSelected ? theme.colorScheme.primary : theme.colorScheme.primary.withOpacity(0.05),
+          borderRadius: BorderRadius.circular(12),
           border: Border.all(
-            color: isSelected ? theme.primaryColor : theme.dividerTheme.color ?? AppColors.border,
-            width: 1.5,
+            color: isSelected ? theme.colorScheme.primary : theme.colorScheme.primary.withOpacity(0.1),
+            width: 1,
           ),
         ),
         child: Text(
           label,
-          style: TextStyle(
-            color: isSelected ? Colors.white : theme.textTheme.bodyMedium?.color,
-            fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
+          style: GoogleFonts.inter(
+            color: isSelected ? Colors.white : theme.colorScheme.onSurface.withOpacity(0.8),
+            fontWeight: isSelected ? FontWeight.bold : FontWeight.w600,
             fontSize: 13,
           ),
         ),

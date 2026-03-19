@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:google_fonts/google_fonts.dart';
 
 import '../theme/app_theme.dart';
 
@@ -43,70 +44,57 @@ class _ModernCardState extends State<ModernCard> {
     final isDark = theme.brightness == Brightness.dark;
     final primaryColor = theme.primaryColor;
 
-    Widget current = MouseRegion(
+    return MouseRegion(
       onEnter: (_) => setState(() => _isHovered = true),
       onExit: (_) => setState(() => _isHovered = false),
       child: AnimatedContainer(
-        duration: const Duration(milliseconds: 200),
+        duration: const Duration(milliseconds: 300),
         curve: Curves.easeOutCubic,
         margin: widget.margin,
         width: widget.width,
         height: widget.height,
-        transform: Matrix4.identity()..scale(_isHovered ? 1.02 : 1.0),
+        transform: Matrix4.identity()..scale(_isHovered && widget.onTap != null ? 1.01 : 1.0),
         transformAlignment: Alignment.center,
         decoration: BoxDecoration(
           color: widget.backgroundColor ?? theme.cardTheme.color,
-          borderRadius: BorderRadius.circular(AppRadius.md),
+          borderRadius: BorderRadius.circular(AppRadius.lg),
           border: Border.all(
-            color: widget.borderColor ?? (_isHovered 
-                ? primaryColor.withAlpha(100)
-                : Colors.transparent),
-            width: widget.borderColor != null || _isHovered ? 1 : 0,
+            color: widget.borderColor ?? (_isHovered && widget.onTap != null
+                ? primaryColor.withOpacity(0.3)
+                : theme.dividerColor.withOpacity(0.05)),
+            width: 1,
           ),
           boxShadow: [
-            if (_isHovered) ...[
-              BoxShadow(
-                color: Colors.black.withValues(alpha: isDark ? 0.4 : 0.08),
-                blurRadius: 40,
-                offset: const Offset(0, 12),
-                spreadRadius: -4,
-              ),
-              BoxShadow(
-                color: primaryColor.withValues(alpha: 0.05),
-                blurRadius: 20,
-                offset: const Offset(0, 4),
-              ),
-            ] else ...[
-              BoxShadow(
-                color: Colors.black.withValues(alpha: isDark ? 0.3 : 0.04),
-                blurRadius: 20,
-                offset: const Offset(0, 4),
-                spreadRadius: -2,
-              ),
-              BoxShadow(
-                color: Colors.black.withValues(alpha: isDark ? 0.2 : 0.02),
-                blurRadius: 4,
-                offset: const Offset(0, 1),
-              ),
-            ],
+            BoxShadow(
+              color: Colors.black.withOpacity(isDark ? 0.3 : 0.04),
+              blurRadius: _isHovered && widget.onTap != null ? 30 : 20,
+              offset: Offset(0, _isHovered && widget.onTap != null ? 12 : 6),
+            ),
           ],
         ),
-        child: ClipRRect(
-          borderRadius: BorderRadius.circular(AppRadius.md),
+        child: InkWell(
+          onTap: widget.onTap,
+          borderRadius: BorderRadius.circular(AppRadius.lg),
+          splashColor: primaryColor.withOpacity(0.05),
+          highlightColor: Colors.transparent,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             mainAxisSize: widget.mainAxisSize,
             children: [
               if (widget.title != null || widget.trailing != null)
                 Padding(
-                  padding: const EdgeInsets.only(left: 24, right: 24, top: 24, bottom: 8),
+                  padding: const EdgeInsets.fromLTRB(24, 24, 24, 8),
                   child: Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
                       if (widget.title != null)
                         Text(
                           widget.title!,
-                          style: theme.textTheme.titleLarge,
+                          style: GoogleFonts.outfit(
+                            fontSize: 18,
+                            fontWeight: FontWeight.bold,
+                            color: theme.colorScheme.onSurface,
+                          ),
                         ),
                       if (widget.trailing != null) widget.trailing!,
                     ],
@@ -129,15 +117,5 @@ class _ModernCardState extends State<ModernCard> {
         ),
       ),
     );
-
-    if (widget.onTap != null) {
-      current = InkWell(
-        onTap: widget.onTap,
-        borderRadius: BorderRadius.circular(AppRadius.md),
-        child: current,
-      );
-    }
-
-    return current;
   }
 }

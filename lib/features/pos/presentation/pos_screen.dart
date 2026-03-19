@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:google_fonts/google_fonts.dart';
 import 'package:lucide_icons/lucide_icons.dart';
 import 'package:provider/provider.dart';
 import 'package:intl/intl.dart';
@@ -82,24 +83,9 @@ class _PosScreenState extends State<PosScreen> {
           flex: 5,
           child: Column(
             children: [
-              GlassHeader(
-                title: 'Point of Sale',
-                subtitle: 'Quick checkout & product scanning',
-                actions: [
-                  Row(
-                    children: [
-                      Text('Wholesale', style: Theme.of(context).textTheme.bodySmall),
-                      Switch(
-                        value: pos.isWholesale,
-                        onChanged: (v) => pos.setWholesaleMode(v),
-                      ),
-                    ],
-                  ),
-                ],
-              ),
               Expanded(
                 child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 24.0),
+                  padding: const EdgeInsets.symmetric(horizontal: 24.0, vertical: 24),
                   child: Column(
                     children: [
                       ModernCard(
@@ -239,122 +225,204 @@ class _PosScreenState extends State<PosScreen> {
   Widget _buildMobileLayout(BuildContext context, PosProvider pos, ThemeData theme) {
     return Column(
       children: [
+        // Premium Glass Scanning Header
         Container(
-          padding: const EdgeInsets.all(16),
-          color: theme.cardTheme.color,
+          padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
+          decoration: BoxDecoration(
+            color: theme.colorScheme.surface,
+            borderRadius: const BorderRadius.vertical(bottom: Radius.circular(32)),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withOpacity(0.03),
+                blurRadius: 20,
+                offset: const Offset(0, 10),
+              ),
+            ],
+          ),
           child: Column(
             children: [
               Row(
                 children: [
                   Expanded(
-                    child: CustomTextField(
-                      controller: _barcodeController,
-                      focusNode: _barcodeFocusNode,
-                      label: 'Scan Barcode',
-                      hint: 'Scan or type...',
-                      prefixIcon: LucideIcons.scanLine,
-                      onSubmitted: (barcode) async {
-                        if (barcode.isEmpty) return;
-                        final success = await pos.handleBarcode(barcode, context.read<ProductRepository>());
-                        if (!success && mounted) {
-                          AppToast.show(context, title: 'Scan Error', message: pos.error ?? 'Product not found', type: ToastType.error);
-                        }
-                        _barcodeController.clear();
-                        _barcodeFocusNode.requestFocus();
-                      },
-                    ),
-                  ),
-                const SizedBox(width: 8),
-                // Camera scanner button
-                GestureDetector(
-                  onTap: () {
-                    final productRepo = context.read<ProductRepository>();
-                    Navigator.push(
-                      context,
-                      MaterialPageRoute(
-                        builder: (_) => PosScannerScreen(
-                          onScan: (barcode) async {
-                            final success = await pos.handleBarcode(barcode, productRepo);
-                            if (!success && mounted) {
-                              AppToast.show(context, title: 'Scan Error', message: pos.error ?? 'Product not found', type: ToastType.error);
-                            }
-                          },
-                        ),
+                    child: Container(
+                      decoration: BoxDecoration(
+                        color: theme.colorScheme.primary.withOpacity(0.05),
+                        borderRadius: BorderRadius.circular(20),
+                        border: Border.all(color: theme.colorScheme.primary.withOpacity(0.1)),
                       ),
-                    );
-                  },
-                  child: Container(
-                    width: 50,
-                    height: 50,
-                    decoration: BoxDecoration(
-                      color: theme.primaryColor,
-                      borderRadius: BorderRadius.circular(12),
+                      child: TextField(
+                        controller: _barcodeController,
+                        focusNode: _barcodeFocusNode,
+                        style: GoogleFonts.inter(fontWeight: FontWeight.w500),
+                        decoration: InputDecoration(
+                          hintText: 'Scan or type barcode...',
+                          hintStyle: GoogleFonts.inter(color: theme.colorScheme.onSurface.withOpacity(0.4), fontSize: 14),
+                          prefixIcon: Icon(LucideIcons.search, size: 20, color: theme.colorScheme.primary),
+                          border: InputBorder.none,
+                          contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+                        ),
+                        onSubmitted: (barcode) async {
+                          if (barcode.isEmpty) return;
+                          final success = await pos.handleBarcode(barcode, context.read<ProductRepository>());
+                          if (!success && mounted) {
+                            AppToast.show(context, title: 'Scan Error', message: pos.error ?? 'Product not found', type: ToastType.error);
+                          }
+                          _barcodeController.clear();
+                          _barcodeFocusNode.requestFocus();
+                        },
+                      ),
                     ),
-                    child: const Icon(LucideIcons.camera, color: Colors.white, size: 22),
                   ),
-                ),
                   const SizedBox(width: 12),
-                  Container(
-                    width: 50, height: 50,
-                    decoration: BoxDecoration(color: theme.primaryColor.withOpacity(0.1), borderRadius: BorderRadius.circular(12)),
-                    child: IconButton(
-                      icon: Icon(LucideIcons.userPlus, color: theme.primaryColor),
-                      onPressed: () => showDialog(context: context, builder: (context) => const AddCustomerDialog()),
-                    ),
+                  _HeaderActionButton(
+                    icon: LucideIcons.camera,
+                    onTap: () => _openScanner(context, pos),
+                    isPrimary: true,
                   ),
                 ],
               ),
-              const SizedBox(height: 12),
-              SearchableCustomerDropdown(
-                value: pos.selectedCustomer,
-                onChanged: (c) => pos.setCustomer(c),
+              const SizedBox(height: 16),
+              Row(
+                children: [
+                  Expanded(
+                    child: SearchableCustomerDropdown(
+                      value: pos.selectedCustomer,
+                      onChanged: (c) => pos.setCustomer(c),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  _HeaderActionButton(
+                    icon: LucideIcons.userPlus,
+                    onTap: () => showDialog(context: context, builder: (context) => const AddCustomerDialog()),
+                  ),
+                ],
               ),
             ],
           ),
         ),
+
+        // Cart Items List
         Expanded(
           child: pos.cartItems.isEmpty 
             ? const _EmptyCartState() 
             : ListView.separated(
-                padding: const EdgeInsets.all(16),
+                padding: const EdgeInsets.fromLTRB(20, 24, 20, 100),
                 itemCount: pos.cartItems.length,
-                separatorBuilder: (_, __) => const SizedBox(height: 12),
+                separatorBuilder: (_, __) => const SizedBox(height: 16),
                 itemBuilder: (context, index) => _MobileCartItem(item: pos.cartItems[index]),
               ),
         ),
-        Container(
-          padding: const EdgeInsets.all(20),
-          decoration: BoxDecoration(
-            color: theme.cardTheme.color,
-            boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.05), blurRadius: 10, offset: const Offset(0, -5))],
-            borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
-          ),
-          child: SafeArea(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text('Total Amount', style: theme.textTheme.bodySmall),
-                        Text('Rs ${pos.totalAmount.toStringAsFixed(2)}', style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold, color: theme.primaryColor)),
-                      ],
-                    ),
-                    ElevatedButton(
-                      onPressed: pos.cartItems.isEmpty ? null : () => _showCheckoutBottomSheet(context, pos),
-                      style: ElevatedButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 16), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16))),
-                      child: const Text('Checkout'),
-                    ),
-                  ],
-                ),
-              ],
-            ),
-          ),
-        ),
+
+        // Bottom Action Bar
+        _MobileBottomBar(pos: pos),
       ],
+    );
+  }
+
+  void _openScanner(BuildContext context, PosProvider pos) {
+    final productRepo = context.read<ProductRepository>();
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => PosScannerScreen(
+          onScan: (barcode) async {
+            final success = await pos.handleBarcode(barcode, productRepo);
+            if (!success && mounted) {
+              AppToast.show(context, title: 'Scan Error', message: pos.error ?? 'Product not found', type: ToastType.error);
+            }
+          },
+        ),
+      ),
+    );
+  }
+}
+
+class _HeaderActionButton extends StatelessWidget {
+  final IconData icon;
+  final VoidCallback onTap;
+  final bool isPrimary;
+
+  const _HeaderActionButton({required this.icon, required this.onTap, this.isPrimary = false});
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(16),
+      child: Container(
+        width: 48,
+        height: 48,
+        decoration: BoxDecoration(
+          color: isPrimary ? theme.colorScheme.primary : theme.colorScheme.primary.withOpacity(0.08),
+          borderRadius: BorderRadius.circular(16),
+        ),
+        child: Icon(icon, color: isPrimary ? Colors.white : theme.colorScheme.primary, size: 20),
+      ),
+    );
+  }
+}
+
+class _MobileBottomBar extends StatelessWidget {
+  final PosProvider pos;
+  const _MobileBottomBar({required this.pos});
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Container(
+      padding: const EdgeInsets.fromLTRB(24, 20, 24, 12),
+      decoration: BoxDecoration(
+        color: theme.colorScheme.surface,
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(32)),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withOpacity(0.08),
+            blurRadius: 30,
+            offset: const Offset(0, -10),
+          ),
+        ],
+      ),
+      child: SafeArea(
+        child: Row(
+          children: [
+            Expanded(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    '${pos.cartItems.length} items • Subtotal',
+                    style: GoogleFonts.inter(fontSize: 12, color: theme.colorScheme.onSurface.withOpacity(0.5), fontWeight: FontWeight.w500),
+                  ),
+                  Text(
+                    'Rs ${pos.totalAmount.toStringAsFixed(0)}',
+                    style: GoogleFonts.outfit(fontSize: 24, fontWeight: FontWeight.bold, color: theme.colorScheme.primary),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 16),
+            ElevatedButton(
+              onPressed: pos.cartItems.isEmpty ? null : () => _showCheckoutBottomSheet(context, pos),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: theme.colorScheme.primary,
+                foregroundColor: Colors.white,
+                padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+                elevation: 0,
+              ),
+              child: Row(
+                children: [
+                  Text('Review Pay', style: GoogleFonts.inter(fontWeight: FontWeight.bold)),
+                  const SizedBox(width: 8),
+                  const Icon(LucideIcons.arrowRight, size: 18),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 
@@ -364,17 +432,36 @@ class _PosScreenState extends State<PosScreen> {
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
       builder: (context) => Container(
-        padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
-        decoration: BoxDecoration(color: Theme.of(context).scaffoldBackgroundColor, borderRadius: const BorderRadius.vertical(top: Radius.circular(24))),
-        child: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const SizedBox(height: 12),
-              Container(width: 40, height: 4, decoration: BoxDecoration(color: Colors.grey, borderRadius: BorderRadius.circular(2))),
-              const _CheckoutSummary(),
-            ],
-          ),
+        height: MediaQuery.of(context).size.height * 0.85,
+        decoration: BoxDecoration(
+          color: Theme.of(context).scaffoldBackgroundColor,
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(32)),
+        ),
+        child: Column(
+          children: [
+            const SizedBox(height: 12),
+            Container(width: 40, height: 4, decoration: BoxDecoration(color: Colors.grey.withOpacity(0.3), borderRadius: BorderRadius.circular(2))),
+            Expanded(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.only(bottom: 24),
+                child: Column(
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.all(24.0),
+                      child: Row(
+                        children: [
+                          Icon(LucideIcons.shoppingBag, color: Theme.of(context).colorScheme.primary),
+                          const SizedBox(width: 12),
+                          Text('Order Review', style: GoogleFonts.outfit(fontSize: 20, fontWeight: FontWeight.bold)),
+                        ],
+                      ),
+                    ),
+                    const _CheckoutSummary(),
+                  ],
+                ),
+              ),
+            ),
+          ],
         ),
       ),
     );
@@ -389,49 +476,99 @@ class _MobileCartItem extends StatelessWidget {
   Widget build(BuildContext context) {
     final pos = context.read<PosProvider>();
     final theme = Theme.of(context);
+    
     return Container(
-      padding: const EdgeInsets.all(12),
+      padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: theme.cardTheme.color,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: theme.dividerTheme.color?.withOpacity(0.5) ?? Colors.grey.withOpacity(0.1)),
+        borderRadius: BorderRadius.circular(24),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withOpacity(0.03),
+            blurRadius: 10,
+            offset: const Offset(0, 4),
+          ),
+        ],
+        border: Border.all(color: theme.dividerColor.withOpacity(0.05)),
       ),
       child: Column(
         children: [
           Row(
             children: [
               Container(
-                width: 40, height: 40,
-                decoration: BoxDecoration(color: theme.scaffoldBackgroundColor, borderRadius: BorderRadius.circular(8)),
-                child: const Icon(LucideIcons.package, size: 18),
+                width: 48, height: 48,
+                decoration: BoxDecoration(
+                  color: theme.colorScheme.primary.withOpacity(0.1),
+                  borderRadius: BorderRadius.circular(16),
+                ),
+                child: Icon(LucideIcons.package, size: 22, color: theme.colorScheme.primary),
               ),
-              const SizedBox(width: 12),
+              const SizedBox(width: 16),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(item.productName, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
-                    Text('Rs ${item.unitPrice.toStringAsFixed(2)}', style: TextStyle(color: theme.hintColor, fontSize: 12)),
+                    Text(
+                      item.productName, 
+                      style: GoogleFonts.inter(fontWeight: FontWeight.bold, fontSize: 15, color: theme.colorScheme.onSurface),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    Text(
+                      'Rs ${item.unitPrice.toStringAsFixed(0)} / unit', 
+                      style: GoogleFonts.inter(color: theme.colorScheme.onSurface.withOpacity(0.5), fontSize: 12, fontWeight: FontWeight.w500),
+                    ),
                   ],
                 ),
               ),
-              IconButton(icon: const Icon(LucideIcons.trash2, color: Colors.red, size: 18), onPressed: () => pos.removeFromCart(item.variantId)),
+              IconButton(
+                icon: Container(
+                  padding: const EdgeInsets.all(6),
+                  decoration: BoxDecoration(color: Colors.red.withOpacity(0.1), shape: BoxShape.circle),
+                  child: const Icon(LucideIcons.trash2, color: Colors.red, size: 16),
+                ),
+                onPressed: () => pos.removeFromCart(item.variantId),
+              ),
             ],
           ),
-          const Divider(height: 20),
+          const Padding(
+            padding: EdgeInsets.symmetric(vertical: 16),
+            child: Divider(height: 1),
+          ),
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Row(
+              Container(
+                padding: const EdgeInsets.all(4),
+                decoration: BoxDecoration(
+                  color: theme.colorScheme.primary.withOpacity(0.05),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Row(
+                  children: [
+                    _QuantityButton(icon: LucideIcons.minus, onTap: () => pos.decrementQuantity(item.variantId)),
+                    Container(
+                      constraints: const BoxConstraints(minWidth: 40),
+                      alignment: Alignment.center,
+                      child: Text(
+                        item.quantity.toString(), 
+                        style: GoogleFonts.outfit(fontWeight: FontWeight.bold, fontSize: 16),
+                      ),
+                    ),
+                    _QuantityButton(icon: LucideIcons.plus, onTap: () => pos.incrementQuantity(item.variantId)),
+                  ],
+                ),
+              ),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.end,
                 children: [
-                  _QuantityButton(icon: LucideIcons.minus, onTap: () => pos.decrementQuantity(item.variantId)),
-                  const SizedBox(width: 16),
-                  Text(item.quantity.toString(), style: const TextStyle(fontWeight: FontWeight.bold)),
-                  const SizedBox(width: 16),
-                  _QuantityButton(icon: LucideIcons.plus, onTap: () => pos.incrementQuantity(item.variantId)),
+                  Text('Subtotal', style: GoogleFonts.inter(fontSize: 10, color: theme.colorScheme.onSurface.withOpacity(0.4), fontWeight: FontWeight.w600)),
+                  Text(
+                    'Rs ${item.subtotal.toStringAsFixed(0)}', 
+                    style: GoogleFonts.outfit(fontWeight: FontWeight.bold, color: theme.colorScheme.primary, fontSize: 18),
+                  ),
                 ],
               ),
-              Text('Rs ${item.subtotal.toStringAsFixed(2)}', style: TextStyle(fontWeight: FontWeight.bold, color: theme.primaryColor)),
             ],
           ),
         ],
@@ -502,13 +639,23 @@ class _QuantityButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(4),
-      child: Container(
-        padding: const EdgeInsets.all(6),
-        decoration: BoxDecoration(border: Border.all(color: Theme.of(context).dividerTheme.color ?? Colors.grey.shade300), borderRadius: BorderRadius.circular(4)),
-        child: Icon(icon, size: 14),
+    final theme = Theme.of(context);
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(8),
+        child: Container(
+          padding: const EdgeInsets.all(8),
+          decoration: BoxDecoration(
+            color: theme.colorScheme.surface,
+            borderRadius: BorderRadius.circular(8),
+            boxShadow: [
+              BoxShadow(color: Colors.black.withOpacity(0.05), blurRadius: 4, offset: const Offset(0, 2)),
+            ],
+          ),
+          child: Icon(icon, size: 14, color: theme.colorScheme.primary),
+        ),
       ),
     );
   }
@@ -520,19 +667,34 @@ class _CheckoutSummary extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final pos = context.watch<PosProvider>();
+    final theme = Theme.of(context);
+    
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 24.0, vertical: 16.0),
+      padding: const EdgeInsets.symmetric(horizontal: 24.0, vertical: 8.0),
       child: Column(
         children: [
-          Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [const Text('Subtotal'), Text('Rs ${pos.subtotal.toStringAsFixed(2)}')]),
-          const SizedBox(height: 8),
-          Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [const Text('Tax'), Text('Rs ${pos.taxAmount.toStringAsFixed(2)}')]),
+          _SummaryRow(label: 'Subtotal', value: 'Rs ${pos.subtotal.toStringAsFixed(0)}'),
           const SizedBox(height: 12),
-          Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [Text('Total', style: Theme.of(context).textTheme.titleLarge?.copyWith(fontSize: 18)), Text('Rs ${pos.totalAmount.toStringAsFixed(2)}', style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w700, fontSize: 20))]),
-          const SizedBox(height: 16),
+          _SummaryRow(label: 'Tax / GST', value: 'Rs ${pos.taxAmount.toStringAsFixed(0)}'),
+          const Padding(
+            padding: EdgeInsets.symmetric(vertical: 20),
+            child: Divider(height: 1),
+          ),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Text('Total Payable', style: GoogleFonts.outfit(fontSize: 18, fontWeight: FontWeight.bold)),
+              Text(
+                'Rs ${pos.totalAmount.toStringAsFixed(0)}', 
+                style: GoogleFonts.outfit(fontSize: 24, fontWeight: FontWeight.bold, color: theme.colorScheme.primary),
+              ),
+            ],
+          ),
+          const SizedBox(height: 32),
+          
           Consumer<SettingsProvider>(
             builder: (context, settings, _) => AppDropdown<String>(
-              label: 'Payment Method',
+              label: 'Payment Mode',
               value: pos.paymentMethod,
               prefixIcon: LucideIcons.wallet,
               items: settings.paymentMethods.map((m) => AppDropdownItem<String>(
@@ -542,16 +704,22 @@ class _CheckoutSummary extends StatelessWidget {
               onChanged: (v) { if (v != null) pos.setPaymentMethod(v); },
             ),
           ),
-          const SizedBox(height: 12),
+          
+          const SizedBox(height: 24),
+          
           SizedBox(
             width: double.infinity,
+            height: 60,
             child: ElevatedButton(
               onPressed: pos.cartItems.isEmpty ? null : () async {
                 double cashPaid = pos.totalAmount;
                 double creditAmount = 0.0;
                 DateTime? dueDate;
                 if (pos.selectedCustomer != null) {
-                  final result = await showDialog<Map<String, dynamic>>(context: context, builder: (context) => _SplitPaymentDialog(total: pos.totalAmount));
+                  final result = await showDialog<Map<String, dynamic>>(
+                    context: context, 
+                    builder: (context) => _SplitPaymentDialog(total: pos.totalAmount)
+                  );
                   if (result == null) return;
                   cashPaid = result['cash']!;
                   creditAmount = result['credit']!;
@@ -577,21 +745,48 @@ class _CheckoutSummary extends StatelessWidget {
                   onError: (e) { if (context.mounted) AppToast.show(context, title: 'Checkout Failed', message: e.toString(), type: ToastType.error); },
                 );
               },
-              style: ElevatedButton.styleFrom(padding: const EdgeInsets.symmetric(vertical: 20)),
-              child: pos.isProcessing ? const SizedBox(height: 20, width: 20, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2)) : const Text('Checkout', style: TextStyle(fontSize: 16)),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: theme.colorScheme.primary,
+                foregroundColor: Colors.white,
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+                elevation: 0,
+              ),
+              child: pos.isProcessing 
+                ? const SizedBox(height: 24, width: 24, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2)) 
+                : Text('Confirm Order', style: GoogleFonts.inter(fontSize: 16, fontWeight: FontWeight.bold)),
             ),
           ),
+          
           const SizedBox(height: 12),
+          
           SizedBox(
             width: double.infinity,
-            child: OutlinedButton(
+            child: TextButton.icon(
               onPressed: pos.cartItems.isEmpty ? null : () => pos.clearCart(),
-              style: OutlinedButton.styleFrom(foregroundColor: Theme.of(context).colorScheme.error),
-              child: const Text('Void Sale'),
+              icon: const Icon(LucideIcons.trash2, size: 16),
+              label: Text('Discard Cart', style: GoogleFonts.inter(fontWeight: FontWeight.w600)),
+              style: TextButton.styleFrom(foregroundColor: theme.colorScheme.error),
             ),
           ),
         ],
       ),
+    );
+  }
+}
+
+class _SummaryRow extends StatelessWidget {
+  final String label;
+  final String value;
+  const _SummaryRow({required this.label, required this.value});
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      children: [
+        Text(label, style: GoogleFonts.inter(color: Theme.of(context).colorScheme.onSurface.withOpacity(0.5), fontWeight: FontWeight.w500)),
+        Text(value, style: GoogleFonts.inter(fontWeight: FontWeight.bold)),
+      ],
     );
   }
 }
@@ -612,8 +807,9 @@ class _SplitPaymentDialogState extends State<_SplitPaymentDialog> {
   @override
   void initState() {
     super.initState();
-    _cashController = TextEditingController(text: widget.total.toStringAsFixed(2));
+    _cashController = TextEditingController(text: widget.total.toStringAsFixed(0));
     _cashController.addListener(_updateCredit);
+    _updateCredit();
   }
 
   void _updateCredit() {
@@ -623,38 +819,96 @@ class _SplitPaymentDialogState extends State<_SplitPaymentDialog> {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    
     return AlertDialog(
-      title: const Text('Confirm Payment'),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
+      backgroundColor: theme.scaffoldBackgroundColor,
+      title: Text('Finalize Payment', style: GoogleFonts.outfit(fontWeight: FontWeight.bold)),
       content: SingleChildScrollView(
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [const Text('Total Amount:'), Text('Rs ${widget.total.toStringAsFixed(2)}', style: const TextStyle(fontWeight: FontWeight.bold))]),
+            Container(
+              padding: const EdgeInsets.all(16),
+              decoration: BoxDecoration(
+                color: theme.colorScheme.primary.withOpacity(0.05),
+                borderRadius: BorderRadius.circular(20),
+              ),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Text('Grand Total', style: GoogleFonts.inter(fontWeight: FontWeight.w500, color: theme.colorScheme.onSurface.withOpacity(0.6))),
+                  Text('Rs ${widget.total.toStringAsFixed(0)}', style: GoogleFonts.outfit(fontWeight: FontWeight.bold, fontSize: 18, color: theme.colorScheme.primary)),
+                ],
+              ),
+            ),
             const SizedBox(height: 24),
-            CustomTextField(controller: _cashController, label: 'Cash Received', prefixIcon: LucideIcons.banknote, keyboardType: TextInputType.number, autofocus: true),
-            const SizedBox(height: 16),
-            Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [const Text('Remaining to Credit:'), Text('Rs ${_creditAmount.toStringAsFixed(2)}', style: TextStyle(fontWeight: FontWeight.bold, color: _creditAmount > 0 ? AppColors.DANGER : Colors.green))]),
+            CustomTextField(
+              controller: _cashController, 
+              label: 'Cash Received', 
+              prefixIcon: LucideIcons.banknote, 
+              keyboardType: TextInputType.number, 
+              autofocus: true,
+              hint: 'Enter amount...',
+            ),
+            const SizedBox(height: 20),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween, 
+              children: [
+                Text('Credit Balance', style: GoogleFonts.inter(fontWeight: FontWeight.w500)), 
+                Text(
+                  'Rs ${_creditAmount.toStringAsFixed(0)}', 
+                  style: GoogleFonts.outfit(fontWeight: FontWeight.bold, color: _creditAmount > 0 ? AppColors.DANGER : AppColors.SUCCESS),
+                )
+              ],
+            ),
             if (_creditAmount > 0) ...[
-              const SizedBox(height: 16),
-              ListTile(
-                contentPadding: EdgeInsets.zero, leading: const Icon(LucideIcons.calendar), title: const Text('Credit Due Date'),
-                subtitle: Text(_dueDate == null ? 'Select Date' : DateFormat('dd MMM, yyyy').format(_dueDate!)),
-                onTap: () async {
-                  final date = await showDatePicker(context: context, initialDate: DateTime.now().add(const Duration(days: 7)), firstDate: DateTime.now(), lastDate: DateTime.now().add(const Duration(days: 365)));
-                  if (date != null) setState(() => _dueDate = date);
-                },
+              const SizedBox(height: 20),
+              Container(
+                decoration: BoxDecoration(
+                  border: Border.all(color: theme.dividerColor.withOpacity(0.1)),
+                  borderRadius: BorderRadius.circular(16),
+                ),
+                child: ListTile(
+                  contentPadding: const EdgeInsets.symmetric(horizontal: 16), 
+                  leading: const Icon(LucideIcons.calendar), 
+                  title: Text('Due Date', style: GoogleFonts.inter(fontSize: 14, fontWeight: FontWeight.w500)),
+                  subtitle: Text(
+                    _dueDate == null ? 'Set reminder date' : DateFormat('dd MMM, yyyy').format(_dueDate!),
+                    style: GoogleFonts.inter(color: theme.colorScheme.primary, fontWeight: FontWeight.bold),
+                  ),
+                  onTap: () async {
+                    final date = await showDatePicker(
+                      context: context, 
+                      initialDate: DateTime.now().add(const Duration(days: 7)), 
+                      firstDate: DateTime.now(), 
+                      lastDate: DateTime.now().add(const Duration(days: 365))
+                    );
+                    if (date != null) setState(() => _dueDate = date);
+                  },
+                ),
               ),
             ],
           ],
         ),
       ),
+      actionsPadding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
       actions: [
-        TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
+        TextButton(
+          onPressed: () => Navigator.pop(context), 
+          child: Text('Cancel', style: GoogleFonts.inter(fontWeight: FontWeight.w600, color: theme.colorScheme.onSurface.withOpacity(0.5))),
+        ),
+        const SizedBox(width: 8),
         ElevatedButton(
           onPressed: () {
             final cash = double.tryParse(_cashController.text) ?? 0.0;
             Navigator.pop(context, {'cash': cash, 'credit': _creditAmount, 'dueDate': _dueDate});
           },
+          style: ElevatedButton.styleFrom(
+            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+          ),
           child: const Text('Complete Sale'),
         ),
       ],
@@ -667,19 +921,34 @@ class _EmptyCartState extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
     return Center(
       child: SingleChildScrollView(
         child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
           children: [
             Container(
-              padding: const EdgeInsets.all(24),
-              decoration: BoxDecoration(color: Theme.of(context).scaffoldBackgroundColor, shape: BoxShape.circle, border: Border.all(color: Theme.of(context).primaryColor.withOpacity(0.1), width: 2)),
-              child: Icon(LucideIcons.shoppingCart, size: 60, color: Theme.of(context).primaryColor.withOpacity(0.2)),
+              padding: const EdgeInsets.all(40),
+              decoration: BoxDecoration(
+                color: theme.colorScheme.primary.withOpacity(0.05),
+                shape: BoxShape.circle,
+              ),
+              child: Icon(LucideIcons.shoppingCart, size: 80, color: theme.colorScheme.primary.withOpacity(0.2)),
             ),
-            const SizedBox(height: 24),
-            const Text('Your Cart is Ready', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18)),
-            const SizedBox(height: 8),
-            const Text('Start scanning products to build order.', textAlign: TextAlign.center),
+            const SizedBox(height: 32),
+            Text(
+              'Your Cart is Empty', 
+              style: GoogleFonts.outfit(fontWeight: FontWeight.bold, fontSize: 22, color: theme.colorScheme.onSurface),
+            ),
+            const SizedBox(height: 12),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 48),
+              child: Text(
+                'Ready to take an order? Scan items or search for products to get started.', 
+                textAlign: TextAlign.center,
+                style: GoogleFonts.inter(color: theme.colorScheme.onSurface.withOpacity(0.5), height: 1.5),
+              ),
+            ),
           ],
         ),
       ),

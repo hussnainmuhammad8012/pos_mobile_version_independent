@@ -3,9 +3,9 @@ import 'package:flutter/material.dart';
 import 'package:lucide_icons/lucide_icons.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:screenshot/screenshot.dart';
+import 'package:google_fonts/google_fonts.dart';
+import 'package:intl/intl.dart';
 import '../../../../core/theme/app_theme.dart';
-import '../../../../core/widgets/modern_card.dart';
-import '../../../../core/widgets/custom_text_field.dart';
 import '../../../../core/widgets/toast_notification.dart';
 import '../../application/feedback_service.dart';
 
@@ -20,7 +20,6 @@ class FeedbackScreen extends StatefulWidget {
 
 class _FeedbackScreenState extends State<FeedbackScreen> {
   final _textController = TextEditingController();
-  final _screenshotController = ScreenshotController();
   FeedbackType _selectedType = FeedbackType.neutral;
   List<File> _attachments = [];
   bool _isSubmitting = false;
@@ -92,205 +91,183 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
-    final isMobile = MediaQuery.of(context).size.width < 900;
 
     return Scaffold(
-      backgroundColor: theme.scaffoldBackgroundColor,
-      body: Padding(
+      backgroundColor: Colors.transparent,
+      body: SingleChildScrollView(
         padding: const EdgeInsets.all(24.0),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('Share Your Feedback', style: theme.textTheme.headlineMedium?.copyWith(fontWeight: FontWeight.bold)),
-            const SizedBox(height: 8),
-            Text('Help us improve the POS system.', style: TextStyle(color: isDark ? AppColors.DARK_TEXT_SECONDARY : AppColors.LIGHT_TEXT_SECONDARY)),
-            const SizedBox(height: 24),
+            Text('Feedback', style: GoogleFonts.outfit(fontSize: 28, fontWeight: FontWeight.bold)),
+            const SizedBox(height: 4),
+            Text('Help us make Royal POS even better.', 
+                style: GoogleFonts.inter(fontSize: 14, color: theme.colorScheme.onSurface.withOpacity(0.5))),
+            const SizedBox(height: 32),
 
-            Expanded(
-              child: isMobile 
-                ? SingleChildScrollView(
-                    child: Column(
-                      children: [
-                        _buildFeedbackForm(context, theme, isDark, true),
-                        const SizedBox(height: 24),
-                        _buildAttachmentsList(context, theme, true),
-                      ],
-                    ),
-                  )
-                : Row(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Expanded(flex: 2, child: _buildFeedbackForm(context, theme, isDark, false)),
-                      const SizedBox(width: 24),
-                      Expanded(flex: 1, child: _buildAttachmentsList(context, theme, false)),
-                    ],
-                  ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
+            _buildTypeSelector(context),
+            const SizedBox(height: 32),
 
-  Widget _buildFeedbackForm(BuildContext context, ThemeData theme, bool isDark, bool isMobile) {
-    return Card(
-      clipBehavior: Clip.antiAlias,
-      child: Padding(
-        padding: const EdgeInsets.all(24),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Text('What kind of feedback do you have?', style: TextStyle(fontWeight: FontWeight.bold)),
+            Text('Your Experience', style: GoogleFonts.outfit(fontSize: 18, fontWeight: FontWeight.bold)),
             const SizedBox(height: 16),
-            SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              child: Row(
-                children: [
-                  _TypeButton(label: 'Positive', icon: LucideIcons.smile, color: Colors.green, isSelected: _selectedType == FeedbackType.positive, onTap: () => setState(() => _selectedType = FeedbackType.positive)),
-                  const SizedBox(width: 12),
-                  _TypeButton(label: 'Neutral', icon: LucideIcons.meh, color: Colors.amber, isSelected: _selectedType == FeedbackType.neutral, onTap: () => setState(() => _selectedType = FeedbackType.neutral)),
-                  const SizedBox(width: 12),
-                  _TypeButton(label: 'Negative', icon: LucideIcons.frown, color: Colors.red, isSelected: _selectedType == FeedbackType.negative, onTap: () => setState(() => _selectedType = FeedbackType.negative)),
-                ],
+            Container(
+              decoration: BoxDecoration(
+                color: theme.colorScheme.primary.withOpacity(0.04),
+                borderRadius: BorderRadius.circular(24),
+                border: Border.all(color: theme.colorScheme.primary.withOpacity(0.1)),
+              ),
+              child: TextField(
+                controller: _textController,
+                maxLines: 10,
+                style: GoogleFonts.inter(fontSize: 15),
+                decoration: InputDecoration(
+                  hintText: 'Describe your experience, report a bug, or suggest a feature...',
+                  hintStyle: GoogleFonts.inter(color: theme.colorScheme.onSurface.withOpacity(0.3)),
+                  border: InputBorder.none,
+                  contentPadding: const EdgeInsets.all(20),
+                ),
               ),
             ),
-            const SizedBox(height: 24),
-            const Text('Details', style: TextStyle(fontWeight: FontWeight.bold)),
+            const SizedBox(height: 32),
+
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Text('Attachments', style: GoogleFonts.outfit(fontSize: 18, fontWeight: FontWeight.bold)),
+                TextButton.icon(
+                  onPressed: _pickFiles,
+                  icon: const Icon(LucideIcons.plus, size: 16),
+                  label: const Text('Add Files'),
+                ),
+              ],
+            ),
             const SizedBox(height: 12),
-            isMobile 
-              ? CustomTextField(controller: _textController, hint: 'Tell us more...', maxLines: 8)
-              : Expanded(child: CustomTextField(controller: _textController, hint: 'Tell us more...', maxLines: null)),
-            const SizedBox(height: 24),
-            if (isMobile) 
-              Column(
-                children: [
-                  Row(
-                    children: [
-                      Expanded(child: ElevatedButton.icon(onPressed: _pickFiles, icon: const Icon(LucideIcons.paperclip, size: 18), label: const Text('Attach'), style: _secondaryButtonStyle(theme))),
-                      const SizedBox(width: 12),
-                      Expanded(child: ElevatedButton.icon(onPressed: _captureScreenshot, icon: const Icon(LucideIcons.camera, size: 18), label: const Text('Capture'), style: _secondaryButtonStyle(theme))),
-                    ],
-                  ),
-                  const SizedBox(height: 12),
-                  SizedBox(width: double.infinity, height: 48, child: ElevatedButton(onPressed: _isSubmitting ? null : _submitFeedback, child: _isSubmitting ? const CircularProgressIndicator() : const Text('Send Feedback'))),
-                ],
-              ) 
-            else 
-              Row(
-                children: [
-                  ElevatedButton.icon(onPressed: _pickFiles, icon: const Icon(LucideIcons.paperclip, size: 18), label: const Text('Attach Files'), style: _secondaryButtonStyle(theme)),
-                  const SizedBox(width: 12),
-                  ElevatedButton.icon(onPressed: _captureScreenshot, icon: const Icon(LucideIcons.camera, size: 18), label: const Text('Screenshot'), style: _secondaryButtonStyle(theme)),
-                  const Spacer(),
-                  SizedBox(width: 150, height: 48, child: ElevatedButton(onPressed: _isSubmitting ? null : _submitFeedback, child: _isSubmitting ? const CircularProgressIndicator() : const Text('Send Feedback'))),
-                ],
+            _buildAttachmentsGrid(context),
+            
+            const SizedBox(height: 48),
+            SizedBox(
+              width: double.infinity,
+              height: 56,
+              child: ElevatedButton(
+                onPressed: _isSubmitting ? null : _submitFeedback,
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: theme.colorScheme.primary,
+                  foregroundColor: Colors.white,
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                  elevation: 0,
+                ),
+                child: _isSubmitting 
+                  ? const SizedBox(width: 24, height: 24, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2))
+                  : Text('Submit Masterpiece Feedback', style: GoogleFonts.outfit(fontSize: 16, fontWeight: FontWeight.bold)),
               ),
+            ),
+            const SizedBox(height: 40),
           ],
         ),
       ),
     );
   }
 
-  ButtonStyle _secondaryButtonStyle(ThemeData theme) => ButtonStyle(
-    backgroundColor: WidgetStateProperty.all(theme.primaryColor.withOpacity(0.1)),
-    foregroundColor: WidgetStateProperty.all(theme.primaryColor),
-    elevation: WidgetStateProperty.all(0),
-  );
-
-  Widget _buildAttachmentsList(BuildContext context, ThemeData theme, bool isMobile) {
-    return Card(
-      clipBehavior: Clip.antiAlias,
-      child: Padding(
-        padding: const EdgeInsets.all(24),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text('Attachments (${_attachments.length})', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
-            const SizedBox(height: 16),
-            if (_attachments.isEmpty)
-              Center(
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 40),
-                  child: Column(
-                    children: [
-                      Icon(LucideIcons.fileQuestion, size: 48, color: Colors.grey.withOpacity(0.3)),
-                      const SizedBox(height: 12),
-                      const Text('No files attached', style: TextStyle(color: Colors.grey)),
-                    ],
-                  ),
-                ),
-              )
-            else
-              isMobile ? Column(
-                children: _attachments.asMap().entries.map((e) => _buildAttachmentItem(e.key, e.value)).toList(),
-              ) : Expanded(
-                child: ListView.separated(
-                  itemCount: _attachments.length,
-                  separatorBuilder: (_, __) => const Divider(),
-                  itemBuilder: (context, index) => _buildAttachmentItem(index, _attachments[index]),
-                ),
-              ),
-          ],
-        ),
-      ),
+  Widget _buildTypeSelector(BuildContext context) {
+    return Row(
+      children: [
+        Expanded(child: _TypeTile(label: 'Love it', icon: LucideIcons.heart, color: Colors.red, isSelected: _selectedType == FeedbackType.positive, onTap: () => setState(() => _selectedType = FeedbackType.positive))),
+        const SizedBox(width: 12),
+        Expanded(child: _TypeTile(label: 'Neutral', icon: LucideIcons.meh, color: Colors.amber, isSelected: _selectedType == FeedbackType.neutral, onTap: () => setState(() => _selectedType = FeedbackType.neutral))),
+        const SizedBox(width: 12),
+        Expanded(child: _TypeTile(label: 'Issue', icon: LucideIcons.alertCircle, color: Colors.orange, isSelected: _selectedType == FeedbackType.negative, onTap: () => setState(() => _selectedType = FeedbackType.negative))),
+      ],
     );
   }
 
-  Widget _buildAttachmentItem(int index, File file) {
-    return ListTile(
-      leading: const Icon(LucideIcons.file),
-      title: Text(file.path.split(Platform.pathSeparator).last, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13)),
-      trailing: IconButton(icon: const Icon(LucideIcons.x, size: 18, color: Colors.red), onPressed: () => _removeAttachment(index)),
+  Widget _buildAttachmentsGrid(BuildContext context) {
+    if (_attachments.isEmpty) {
+      return Container(
+        height: 100,
+        width: double.infinity,
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(color: Theme.of(context).dividerColor.withOpacity(0.1), style: BorderStyle.none),
+          color: Theme.of(context).colorScheme.onSurface.withOpacity(0.02),
+        ),
+        child: Center(
+          child: Text('No files attached', style: GoogleFonts.inter(color: Theme.of(context).colorScheme.onSurface.withOpacity(0.2))),
+        ),
+      );
+    }
+
+    return Wrap(
+      spacing: 8,
+      runSpacing: 8,
+      children: _attachments.asMap().entries.map((e) => _AttachmentChip(
+        file: e.value,
+        onDelete: () => _removeAttachment(e.key),
+      )).toList(),
     );
   }
 }
 
-class _TypeButton extends StatelessWidget {
+class _TypeTile extends StatelessWidget {
   final String label;
   final IconData icon;
   final Color color;
   final bool isSelected;
   final VoidCallback onTap;
 
-  const _TypeButton({
-    required this.label,
-    required this.icon,
-    required this.color,
-    required this.isSelected,
-    required this.onTap,
-  });
+  const _TypeTile({required this.label, required this.icon, required this.color, required this.isSelected, required this.onTap});
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
     return GestureDetector(
       onTap: onTap,
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 200),
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+        padding: const EdgeInsets.symmetric(vertical: 16),
         decoration: BoxDecoration(
-          color: isSelected ? color.withOpacity(0.1) : Colors.transparent,
-          borderRadius: BorderRadius.circular(12),
-          border: Border.all(
-            color: isSelected ? color : Colors.grey.withOpacity(0.3),
-            width: 2,
-          ),
+          color: isSelected ? color.withOpacity(0.1) : theme.colorScheme.surface,
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(color: isSelected ? color : theme.dividerColor.withOpacity(0.1), width: 2),
         ),
-        child: Row(
+        child: Column(
           children: [
-            Icon(icon, color: isSelected ? color : Colors.grey, size: 20),
-            const SizedBox(width: 8),
-            Text(
-              label,
-              style: TextStyle(
-                fontWeight: FontWeight.bold,
-                color: isSelected ? color : Colors.grey,
-              ),
-            ),
+            Icon(icon, color: isSelected ? color : theme.colorScheme.onSurface.withOpacity(0.3), size: 24),
+            const SizedBox(height: 8),
+            Text(label, style: GoogleFonts.outfit(fontSize: 13, fontWeight: FontWeight.bold, color: isSelected ? color : theme.colorScheme.onSurface.withOpacity(0.5))),
           ],
         ),
+      ),
+    );
+  }
+}
+
+class _AttachmentChip extends StatelessWidget {
+  final File file;
+  final VoidCallback onDelete;
+  const _AttachmentChip({required this.file, required this.onDelete});
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      decoration: BoxDecoration(
+        color: theme.colorScheme.surface,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: theme.dividerColor.withOpacity(0.1)),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const Icon(LucideIcons.file, size: 14),
+          const SizedBox(width: 8),
+          Flexible(child: Text(file.path.split(Platform.pathSeparator).last, style: GoogleFonts.inter(fontSize: 12), overflow: TextOverflow.ellipsis)),
+          const SizedBox(width: 8),
+          GestureDetector(
+            onTap: onDelete,
+            child: const Icon(LucideIcons.x, size: 14, color: Colors.red),
+          ),
+        ],
       ),
     );
   }

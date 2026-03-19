@@ -14,23 +14,14 @@ class StockMovementScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      body: Column(
-        children: [
-          GlassHeader(
-            title: 'Stock Movements',
-            subtitle: 'Track intake, sales, and adjustments',
-            actions: [
-              ElevatedButton.icon(
-                onPressed: () {}, // Trigger Receive Stock Dialog
-                icon: const Icon(LucideIcons.plusCircle),
-                label: const Text('Receive Stock'),
-              ),
-            ],
-          ),
-          const Expanded(
-            child: StockTab(), // Reusing the StockTab widget for the full screen view
-          ),
-        ],
+      backgroundColor: Colors.transparent,
+      body: const StockTab(), // Reusing the StockTab widget for the full screen view
+      floatingActionButton: FloatingActionButton.extended(
+        onPressed: () {}, // Trigger Receive Stock Dialog
+        label: const Text('Receive Stock'),
+        icon: const Icon(LucideIcons.plusCircle),
+        backgroundColor: Theme.of(context).primaryColor,
+        foregroundColor: Colors.white,
       ),
     );
   }

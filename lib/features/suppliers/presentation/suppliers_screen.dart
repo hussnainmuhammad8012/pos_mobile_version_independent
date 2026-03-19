@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:google_fonts/google_fonts.dart';
+import 'package:intl/intl.dart';
 import 'package:lucide_icons/lucide_icons.dart';
 import 'package:provider/provider.dart';
 
@@ -38,54 +40,61 @@ class _SuppliersScreenState extends State<SuppliersScreen> {
           (s.phone != null && s.phone!.contains(_searchQuery));
     }).toList();
 
-    return Column(
-      children: [
-        GlassHeader(
-          title: 'Suppliers',
-          subtitle: 'Manage inventory sources and payments',
-          actions: [
-            ElevatedButton.icon(
-              onPressed: () => showDialog(context: context, builder: (context) => const AddSupplierDialog()),
-              icon: const Icon(LucideIcons.truck),
-              label: const Text('Add Supplier'),
+    return Scaffold(
+      backgroundColor: Colors.transparent,
+      body: Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 24, 16, 8),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Container(
+                    height: 48,
+                    decoration: BoxDecoration(
+                      color: theme.colorScheme.primary.withOpacity(0.05),
+                      borderRadius: BorderRadius.circular(16),
+                    ),
+                    child: TextField(
+                      onChanged: (v) => setState(() => _searchQuery = v),
+                      style: GoogleFonts.inter(fontSize: 14),
+                      decoration: InputDecoration(
+                        hintText: 'Search by name or phone...',
+                        hintStyle: GoogleFonts.inter(color: theme.colorScheme.onSurface.withOpacity(0.4)),
+                        prefixIcon: Icon(LucideIcons.search, size: 18, color: theme.colorScheme.primary),
+                        border: InputBorder.none,
+                        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                _HeaderActionButton(
+                  icon: LucideIcons.truck,
+                  onTap: () => showDialog(context: context, builder: (context) => const AddSupplierDialog()),
+                ),
+              ],
             ),
-          ],
-        ),
-        Expanded(
-          child: isMobile 
-            ? _buildMobileList(context, suppliers)
-            : _buildDesktopLayout(context, suppliers, provider),
-        ),
-      ],
+          ),
+          Expanded(
+            child: isMobile 
+              ? _buildMobileList(context, suppliers)
+              : _buildDesktopLayout(context, suppliers, provider),
+          ),
+        ],
+      ),
     );
   }
 
   Widget _buildMobileList(BuildContext context, List<Supplier> suppliers) {
-    return ListView(
-      padding: const EdgeInsets.all(16),
-      children: [
-        CustomTextField(
-          label: 'Search',
-          prefixIcon: LucideIcons.search,
-          hint: 'Name or phone...',
-          onChanged: (v) => setState(() => _searchQuery = v),
-        ),
-        const SizedBox(height: 16),
-        ...suppliers.map((s) => ModernCard(
-          margin: const EdgeInsets.only(bottom: 12),
-          onTap: () => Navigator.push(context, MaterialPageRoute(builder: (context) => _SupplierMobileDetailView(supplier: s))),
-          child: ListTile(
-            contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-            leading: CircleAvatar(
-              backgroundColor: Theme.of(context).primaryColor.withOpacity(0.1),
-              child: Text(s.name[0].toUpperCase(), style: TextStyle(color: Theme.of(context).primaryColor, fontWeight: FontWeight.bold)),
-            ),
-            title: Text(s.name, style: const TextStyle(fontWeight: FontWeight.bold)),
-            subtitle: Text(s.phone ?? 'No phone'),
-            trailing: const Icon(LucideIcons.chevronRight, size: 18),
-          ),
-        )),
-      ],
+    return ListView.separated(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+      itemCount: suppliers.length,
+      separatorBuilder: (_, __) => const SizedBox(height: 16),
+      itemBuilder: (context, index) {
+        final s = suppliers[index];
+        return _SupplierMobileCard(supplier: s);
+      },
     );
   }
 
@@ -165,7 +174,7 @@ class _SuppliersScreenState extends State<SuppliersScreen> {
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  Icon(LucideIcons.truck, size: 64, color: Theme.of(context).colorScheme.secondary.withOpacity(0.3)),
+                   Icon(LucideIcons.truck, size: 64, color: Theme.of(context).colorScheme.secondary.withOpacity(0.3)),
                   const SizedBox(height: 16),
                   Text('Select a supplier to view details', style: TextStyle(color: Theme.of(context).colorScheme.secondary)),
                 ],
@@ -177,6 +186,118 @@ class _SuppliersScreenState extends State<SuppliersScreen> {
   }
 }
 
+class _HeaderActionButton extends StatelessWidget {
+  final IconData icon;
+  final VoidCallback onTap;
+  const _HeaderActionButton({required this.icon, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Material(
+      color: theme.colorScheme.primary,
+      borderRadius: BorderRadius.circular(16),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(16),
+        child: Container(
+          width: 48,
+          height: 48,
+          alignment: Alignment.center,
+          child: Icon(icon, color: Colors.white, size: 20),
+        ),
+      ),
+    );
+  }
+}
+
+class _SupplierMobileCard extends StatelessWidget {
+  final Supplier supplier;
+  const _SupplierMobileCard({required this.supplier});
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    
+    return Container(
+      decoration: BoxDecoration(
+        color: theme.colorScheme.surface,
+        borderRadius: BorderRadius.circular(24),
+        border: Border.all(color: theme.dividerColor.withOpacity(0.05)),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withOpacity(0.03),
+            blurRadius: 10,
+            offset: const Offset(0, 4),
+          ),
+        ],
+      ),
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: () => Navigator.push(context, MaterialPageRoute(builder: (context) => _SupplierMobileDetailView(supplier: supplier))),
+          borderRadius: BorderRadius.circular(24),
+          child: Padding(
+            padding: const EdgeInsets.all(16.0),
+            child: Row(
+              children: [
+                CircleAvatar(
+                  radius: 28,
+                  backgroundColor: theme.colorScheme.primary.withOpacity(0.1),
+                  child: Text(
+                    supplier.name[0].toUpperCase(), 
+                    style: GoogleFonts.outfit(color: theme.colorScheme.primary, fontWeight: FontWeight.bold, fontSize: 20),
+                  ),
+                ),
+                const SizedBox(width: 16),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        supplier.name,
+                        style: GoogleFonts.outfit(fontWeight: FontWeight.bold, fontSize: 16),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        supplier.phone ?? 'No contact',
+                        style: GoogleFonts.inter(color: theme.colorScheme.onSurface.withOpacity(0.5), fontSize: 12),
+                      ),
+                    ],
+                  ),
+                ),
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    Text(
+                      'Rs ${supplier.totalPurchased.toStringAsFixed(0)}',
+                      style: GoogleFonts.outfit(fontWeight: FontWeight.bold, color: theme.colorScheme.primary),
+                    ),
+                    if (supplier.currentDue > 0)
+                      Container(
+                        margin: const EdgeInsets.only(top: 4),
+                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                        decoration: BoxDecoration(
+                          color: AppColors.DANGER.withOpacity(0.1),
+                          borderRadius: BorderRadius.circular(4),
+                        ),
+                        child: Text(
+                          'DUE: Rs ${supplier.currentDue.toStringAsFixed(0)}',
+                          style: GoogleFonts.inter(color: AppColors.DANGER, fontWeight: FontWeight.bold, fontSize: 9),
+                        ),
+                      ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+}
+
 class _SupplierInfoView extends StatelessWidget {
   final Supplier supplier;
   final bool isLedgerEnabled;
@@ -185,44 +306,66 @@ class _SupplierInfoView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final isMobile = MediaQuery.of(context).size.width < 900;
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Row(
-          children: [
-            CircleAvatar(
-              radius: 32,
-              backgroundColor: theme.primaryColor.withOpacity(0.1),
-              child: Text(supplier.name[0].toUpperCase(), style: TextStyle(fontSize: 24, fontWeight: FontWeight.w600, color: theme.primaryColor)),
-            ),
-            const SizedBox(width: 24),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(supplier.name, style: Theme.of(context).textTheme.displayMedium),
-                  const SizedBox(height: 4),
-                  Text('Added ${supplier.createdAt.toString().split(' ')[0]}', style: TextStyle(color: Theme.of(context).colorScheme.secondary)),
-                ],
+        Container(
+          padding: const EdgeInsets.all(24),
+          decoration: BoxDecoration(
+            color: theme.colorScheme.primary.withOpacity(0.05),
+            borderRadius: BorderRadius.circular(32),
+          ),
+          child: Row(
+            children: [
+              CircleAvatar(
+                radius: 40,
+                backgroundColor: theme.colorScheme.primary.withOpacity(0.1),
+                child: Text(
+                  supplier.name[0].toUpperCase(), 
+                  style: GoogleFonts.outfit(fontSize: 32, fontWeight: FontWeight.bold, color: theme.colorScheme.primary),
+                ),
               ),
-            ),
-            OutlinedButton.icon(
-              onPressed: () => showDialog(context: context, builder: (context) => AddSupplierDialog(initialSupplier: supplier)),
-              icon: const Icon(LucideIcons.edit3, size: 16),
-              label: const Text('Edit'),
-            ),
-            const SizedBox(width: 8),
-            OutlinedButton.icon(
-              onPressed: () => _confirmDeleteGlobal(context, supplier),
-              icon: const Icon(LucideIcons.trash2, size: 16),
-              label: const Text('Delete'),
-              style: OutlinedButton.styleFrom(foregroundColor: AppColors.DANGER),
-            ),
-          ],
+              const SizedBox(width: 24),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      supplier.name, 
+                      style: GoogleFonts.outfit(fontSize: 24, fontWeight: FontWeight.bold),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      'Partner since ${DateFormat('MMM yyyy').format(supplier.createdAt)}', 
+                      style: GoogleFonts.inter(color: theme.colorScheme.onSurface.withOpacity(0.5), fontSize: 13),
+                    ),
+                  ],
+                ),
+              ),
+              if (!isMobile) ...[
+                IconButton(
+                  onPressed: () => showDialog(context: context, builder: (context) => AddSupplierDialog(initialSupplier: supplier)),
+                  icon: const Icon(LucideIcons.pencil),
+                ),
+                IconButton(
+                  onPressed: () => _confirmDeleteGlobal(context, supplier),
+                  icon: const Icon(LucideIcons.trash2, color: Colors.red),
+                ),
+              ],
+            ],
+          ),
         ),
         const SizedBox(height: 32),
-        _buildContactRow(context, supplier),
-        const SizedBox(height: 24),
+        
+        Text('Contact Information', style: GoogleFonts.outfit(fontWeight: FontWeight.bold, fontSize: 18)),
+        const SizedBox(height: 16),
+        _buildContactCard(context, supplier),
+        
+        const SizedBox(height: 32),
+        Text('Procurement Summary', style: GoogleFonts.outfit(fontWeight: FontWeight.bold, fontSize: 18)),
+        const SizedBox(height: 16),
         if (isLedgerEnabled) ...[
           _buildLedgerSummary(context, supplier),
           const SizedBox(height: 24),
@@ -230,88 +373,153 @@ class _SupplierInfoView extends StatelessWidget {
             width: double.infinity,
             child: ElevatedButton.icon(
               onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => SupplierLedgerScreen(supplier: supplier))),
-              icon: const Icon(LucideIcons.bookOpen),
-              label: const Text('View Detailed Ledger & Record Payment'),
+              icon: const Icon(LucideIcons.bookOpen, size: 18),
+              label: Text('View Full Ledger', style: GoogleFonts.outfit(fontWeight: FontWeight.bold)),
               style: ElevatedButton.styleFrom(
                 padding: const EdgeInsets.symmetric(vertical: 16),
-                backgroundColor: theme.colorScheme.surfaceContainerHighest,
-                foregroundColor: theme.colorScheme.onSurface,
+                backgroundColor: theme.colorScheme.primary,
+                foregroundColor: Colors.white,
                 elevation: 0,
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
               ),
             ),
           ),
         ] else
           _buildDisabledLedger(context),
+        
+        if (isMobile) ...[
+          const SizedBox(height: 40),
+          Row(
+            children: [
+              Expanded(
+                child: OutlinedButton.icon(
+                  onPressed: () => showDialog(context: context, builder: (context) => AddSupplierDialog(initialSupplier: supplier)),
+                  icon: const Icon(LucideIcons.pencil, size: 16),
+                  label: const Text('Edit'),
+                  style: OutlinedButton.styleFrom(
+                    padding: const EdgeInsets.symmetric(vertical: 16),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: OutlinedButton.icon(
+                  onPressed: () => _confirmDeleteGlobal(context, supplier),
+                  icon: const Icon(LucideIcons.trash2, size: 16),
+                  label: const Text('Delete'),
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: Colors.red,
+                    padding: const EdgeInsets.symmetric(vertical: 16),
+                    side: const BorderSide(color: Colors.red),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ],
       ],
     );
   }
 
-  Widget _buildContactRow(BuildContext context, Supplier s) {
-    return Row(
-      children: [
-        Expanded(child: _buildContactInfo(context, LucideIcons.user, 'Contact', s.contactPerson ?? 'N/A')),
-        Expanded(child: _buildContactInfo(context, LucideIcons.phone, 'Phone', s.phone ?? 'N/A')),
-        Expanded(child: _buildContactInfo(context, LucideIcons.mapPin, 'Address', s.address ?? 'N/A')),
-      ],
+  Widget _buildContactCard(BuildContext context, Supplier s) {
+    final theme = Theme.of(context);
+    return Container(
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        color: theme.colorScheme.surface,
+        borderRadius: BorderRadius.circular(24),
+        border: Border.all(color: theme.dividerColor.withOpacity(0.05)),
+      ),
+      child: Column(
+        children: [
+          _buildContactTile(context, LucideIcons.user, 'Contact Person', s.contactPerson ?? 'Not provided'),
+          const Divider(height: 24),
+          _buildContactTile(context, LucideIcons.phone, 'Phone', s.phone ?? 'Not provided', onTap: () {}),
+          const Divider(height: 24),
+          _buildContactTile(context, LucideIcons.mapPin, 'Address', s.address ?? 'Not provided'),
+        ],
+      ),
     );
   }
 
-  Widget _buildContactInfo(BuildContext context, IconData icon, String label, String value) {
-    if (value == 'N/A' || value.isEmpty) return const SizedBox.shrink();
-    return Row(
-      children: [
-        Icon(icon, size: 16, color: Theme.of(context).colorScheme.secondary),
-        const SizedBox(width: 8),
-        Expanded(child: Text(value, style: TextStyle(color: Theme.of(context).colorScheme.secondary), overflow: TextOverflow.ellipsis)),
-      ],
+  Widget _buildContactTile(BuildContext context, IconData icon, String label, String value, {VoidCallback? onTap}) {
+    final theme = Theme.of(context);
+    return InkWell(
+      onTap: onTap,
+      child: Row(
+        children: [
+          Container(
+            padding: const EdgeInsets.all(8),
+            decoration: BoxDecoration(color: theme.colorScheme.primary.withOpacity(0.05), borderRadius: BorderRadius.circular(10)),
+            child: Icon(icon, size: 18, color: theme.colorScheme.primary),
+          ),
+          const SizedBox(width: 16),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(label, style: GoogleFonts.inter(fontSize: 11, color: theme.colorScheme.onSurface.withOpacity(0.4), fontWeight: FontWeight.bold)),
+                Text(value, style: GoogleFonts.inter(fontWeight: FontWeight.w600, fontSize: 14)),
+              ],
+            ),
+          ),
+          if (onTap != null) Icon(LucideIcons.externalLink, size: 14, color: theme.colorScheme.primary.withOpacity(0.3)),
+        ],
+      ),
     );
   }
+
 
   Widget _buildLedgerSummary(BuildContext context, Supplier s) {
     final theme = Theme.of(context);
-    return Row(
-      children: [
-        Expanded(
-          child: ModernCard(
-            padding: const EdgeInsets.all(20),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    Icon(LucideIcons.packagePlus, size: 16, color: theme.primaryColor),
-                    const SizedBox(width: 8),
-                    Text('Total Purchased', style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: Theme.of(context).colorScheme.secondary)),
-                  ],
-                ),
-                const SizedBox(height: 12),
-                Text('Rs ${s.totalPurchased.toStringAsFixed(2)}', style: Theme.of(context).textTheme.displaySmall?.copyWith(color: theme.primaryColor, fontWeight: FontWeight.w700)),
-              ],
-            ),
+    final isMobile = MediaQuery.of(context).size.width < 600;
+
+    final children = [
+      Expanded(
+        child: Container(
+          padding: const EdgeInsets.all(20),
+          decoration: BoxDecoration(
+            color: theme.colorScheme.primary.withOpacity(0.05),
+            borderRadius: BorderRadius.circular(24),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Icon(LucideIcons.packagePlus, size: 24, color: theme.colorScheme.primary),
+              const SizedBox(height: 16),
+              Text('Total Purchased', style: GoogleFonts.inter(fontSize: 12, color: theme.colorScheme.onSurface.withOpacity(0.5))),
+              Text('Rs ${s.totalPurchased.toStringAsFixed(0)}', style: GoogleFonts.outfit(fontSize: 24, fontWeight: FontWeight.bold, color: theme.colorScheme.primary)),
+            ],
           ),
         ),
-        const SizedBox(width: 16),
-        Expanded(
-          child: ModernCard(
-            padding: const EdgeInsets.all(20),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    Icon(LucideIcons.landmark, size: 16, color: s.currentDue > 0 ? AppColors.DANGER : Colors.green),
-                    const SizedBox(width: 8),
-                    Text('Current Due', style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: Theme.of(context).colorScheme.secondary)),
-                  ],
-                ),
-                const SizedBox(height: 12),
-                Text('Rs ${s.currentDue.toStringAsFixed(2)}', style: Theme.of(context).textTheme.displaySmall?.copyWith(fontWeight: FontWeight.w700, color: s.currentDue > 0 ? AppColors.DANGER : Colors.green)),
-              ],
-            ),
+      ),
+      const SizedBox(width: 16, height: 16),
+      Expanded(
+        child: Container(
+          padding: const EdgeInsets.all(20),
+          decoration: BoxDecoration(
+            color: (s.currentDue > 0 ? AppColors.DANGER : AppColors.ROYAL_ACCENT).withOpacity(0.05),
+            borderRadius: BorderRadius.circular(24),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Icon(LucideIcons.landmark, size: 24, color: s.currentDue > 0 ? AppColors.DANGER : AppColors.ROYAL_ACCENT),
+              const SizedBox(height: 16),
+              Text('Current Due', style: GoogleFonts.inter(fontSize: 12, color: theme.colorScheme.onSurface.withOpacity(0.5))),
+              Text(
+                'Rs ${s.currentDue.toStringAsFixed(0)}', 
+                style: GoogleFonts.outfit(fontSize: 24, fontWeight: FontWeight.bold, color: s.currentDue > 0 ? AppColors.DANGER : AppColors.ROYAL_ACCENT),
+              ),
+            ],
           ),
         ),
-      ],
-    );
+      ),
+    ];
+
+    return isMobile ? Column(children: children) : Row(children: children);
   }
 
   Widget _buildDisabledLedger(BuildContext context) {

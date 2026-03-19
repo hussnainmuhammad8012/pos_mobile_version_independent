@@ -1,5 +1,6 @@
 import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
+import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
 import 'package:lucide_icons/lucide_icons.dart';
 import 'package:provider/provider.dart';
@@ -10,6 +11,8 @@ import '../../../core/widgets/modern_card.dart';
 import '../../../core/widgets/glass_header.dart';
 import '../../analytics/application/analytics_provider.dart';
 import '../../transactions/application/transactions_provider.dart';
+
+import 'package:google_fonts/google_fonts.dart';
 
 class DashboardScreen extends StatefulWidget {
   static const routeName = '/dashboard';
@@ -24,7 +27,6 @@ class _DashboardScreenState extends State<DashboardScreen> {
   @override
   void initState() {
     super.initState();
-    // Trigger data refresh when dashboard is first loaded
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) {
         context.read<AnalyticsProvider>().refreshData();
@@ -38,86 +40,75 @@ class _DashboardScreenState extends State<DashboardScreen> {
     final kpi = analytics.kpi;
     final isMobile = MediaQuery.of(context).size.width < 800;
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        const GlassHeader(
-          title: 'Overview',
-          subtitle: 'Real-time store metrics and performance',
-        ),
-        if (analytics.isLoading)
-          const LinearProgressIndicator(minHeight: 2),
-        Expanded(
-          child: ListView(
-            padding: EdgeInsets.all(isMobile ? 16.0 : 24.0),
-            children: [
-              _buildKpiGrid(context, kpi, isMobile),
-              const SizedBox(height: 24),
-              
-              if (isMobile) ...[
-                _SalesTrendCard(analytics: analytics),
-                const SizedBox(height: 16),
-                _SalesByCategoryTodayCard(analytics: analytics),
-                const SizedBox(height: 16),
-                _ProductRankingCard(
-                  title: 'Top 5 Performing Products',
-                  items: analytics.topProducts,
-                  isTop: true,
-                ),
-                const SizedBox(height: 16),
-                _ProductRankingCard(
-                  title: 'Least Performing Products',
-                  items: analytics.leastProducts,
-                  isTop: false,
-                ),
-                const SizedBox(height: 16),
-                const _RecentTransactionsCard(),
-                const SizedBox(height: 16),
-                _TopSuppliersCard(analytics: analytics),
-              ] else ...[
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Expanded(flex: 4, child: _SalesTrendCard(analytics: analytics)),
-                    const SizedBox(width: 24),
-                    Expanded(flex: 3, child: _SalesByCategoryTodayCard(analytics: analytics)),
-                  ],
-                ),
-                const SizedBox(height: 24),
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Expanded(
-                      child: _ProductRankingCard(
-                        title: 'Top 5 Performing Products',
-                        items: analytics.topProducts,
-                        isTop: true,
-                      ),
-                    ),
-                    const SizedBox(width: 24),
-                    Expanded(
-                      child: _ProductRankingCard(
-                        title: 'Least Performing Products',
-                        items: analytics.leastProducts,
-                        isTop: false,
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 24),
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Expanded(flex: 2, child: _RecentTransactionsCard()),
-                    const SizedBox(width: 24),
-                    Expanded(flex: 1, child: _TopSuppliersCard(analytics: analytics)),
-                  ],
-                ),
-              ],
-            ],
+    return Scaffold(
+      backgroundColor: Colors.transparent,
+      body: RefreshIndicator(
+        onRefresh: () => context.read<AnalyticsProvider>().refreshData(),
+        child: ListView(
+          padding: EdgeInsets.symmetric(
+            horizontal: isMobile ? 20.0 : 32.0, 
+            vertical: 24.0
           ),
+          children: [
+            Row(
+              children: [
+                Text('Real-time Overview', style: GoogleFonts.outfit(fontSize: 22, fontWeight: FontWeight.bold)),
+                const Spacer(),
+                if (analytics.isLoading)
+                  const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)),
+              ],
+            ),
+            const SizedBox(height: 24),
+            _buildKpiGrid(context, kpi, isMobile),
+            const SizedBox(height: 32),
+            
+            Text('Business Analytics', style: GoogleFonts.outfit(fontSize: 18, fontWeight: FontWeight.bold)),
+            const SizedBox(height: 16),
+            if (isMobile) ...[
+              _SalesTrendCard(analytics: analytics),
+              const SizedBox(height: 20),
+              _SalesByCategoryTodayCard(analytics: analytics),
+              const SizedBox(height: 20),
+              _ProductRankingCard(
+                title: 'Top Performing Products',
+                items: analytics.topProducts,
+                isTop: true,
+              ),
+              const SizedBox(height: 20),
+              const _RecentTransactionsCard(),
+              const SizedBox(height: 20),
+              _TopSuppliersCard(analytics: analytics),
+            ] else ...[
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(flex: 3, child: _SalesTrendCard(analytics: analytics)),
+                  const SizedBox(width: 24),
+                  Expanded(flex: 2, child: _SalesByCategoryTodayCard(analytics: analytics)),
+                ],
+              ),
+              const SizedBox(height: 32),
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(
+                    child: _ProductRankingCard(
+                      title: 'Top 5 Products',
+                      items: analytics.topProducts,
+                      isTop: true,
+                    ),
+                  ),
+                  const SizedBox(width: 24),
+                  Expanded(
+                    child: const _RecentTransactionsCard(),
+                  ),
+                ],
+              ),
+            ],
+            const SizedBox(height: 100),
+          ],
         ),
-      ],
+      ),
     );
   }
 
@@ -125,15 +116,23 @@ class _DashboardScreenState extends State<DashboardScreen> {
     if (isMobile) {
       return Column(
         children: [
-          _buildKpiCard(context, kpi, 0),
+          Row(
+            children: [
+              Expanded(child: _buildKpiCard(context, kpi, 0)),
+              const SizedBox(width: 12),
+              Expanded(child: _buildKpiCard(context, kpi, 1)),
+            ],
+          ),
           const SizedBox(height: 12),
-          _buildKpiCard(context, kpi, 1),
+          Row(
+            children: [
+              Expanded(child: _buildKpiCard(context, kpi, 2)),
+              const SizedBox(width: 12),
+              Expanded(child: _buildKpiCard(context, kpi, 3)),
+            ],
+          ),
           const SizedBox(height: 12),
-          _buildKpiCard(context, kpi, 2),
-          const SizedBox(height: 12),
-          _buildKpiCard(context, kpi, 3),
-          const SizedBox(height: 12),
-          _buildKpiCard(context, kpi, 4),
+          _buildKpiCard(context, kpi, 4, fullWidth: true),
         ],
       );
     }
@@ -169,63 +168,117 @@ class _DashboardScreenState extends State<DashboardScreen> {
     );
   }
 
-  Widget _buildKpiCard(BuildContext context, AnalyticsKpi kpi, int type) {
+  Widget _buildKpiCard(BuildContext context, AnalyticsKpi kpi, int type, {bool fullWidth = false}) {
     final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
-    final isStarAdmin = theme.primaryColor == AppColors.STAR_PRIMARY;
 
     switch (type) {
       case 0:
-        return KpiCard(
-          title: 'Sales Today',
+        return _ModernKpiCard(
+          title: 'Total Sales',
           value: 'Rs ${kpi.totalRevenue.toStringAsFixed(0)}',
           icon: LucideIcons.indianRupee,
-          trend: '+5.2%',
-          isTrendPositive: true,
-          isPrimary: isStarAdmin || !isDark,
-          accentColor: isStarAdmin ? AppColors.STAR_PRIMARY : (isDark ? AppColors.PRIMARY_ACCENT_DARK : AppColors.PRIMARY_ACCENT_LIGHT),
-          softBackground: isDark ? null : (isStarAdmin ? AppColors.STAR_PRIMARY.withAlpha(20) : AppColors.LIGHT_PRIMARY_SOFT),
+          color: theme.colorScheme.primary,
+          trend: '+12.5%',
         );
       case 1:
-        return KpiCard(
-          title: 'Transactions',
+        return _ModernKpiCard(
+          title: 'Orders',
           value: kpi.transactions.toString(),
-          icon: LucideIcons.receipt,
+          icon: LucideIcons.shoppingBag,
+          color: Colors.blue,
           trend: '+8%',
-          accentColor: isStarAdmin ? AppColors.STAR_BLUE : (isDark ? AppColors.INFO_DARK : AppColors.INFO),
-          softBackground: isDark ? null : (isStarAdmin ? AppColors.STAR_BLUE.withAlpha(20) : AppColors.LIGHT_INFO_SOFT),
-          isTrendPositive: true,
         );
       case 2:
-        return KpiCard(
-          title: 'Credit Today',
+        return _ModernKpiCard(
+          title: 'Credits',
           value: 'Rs ${kpi.totalCreditToCollect.toStringAsFixed(0)}',
-          icon: LucideIcons.creditCard,
-          trend: '+2.1%',
-          accentColor: isStarAdmin ? AppColors.STAR_TEAL : (isDark ? AppColors.SUCCESS_DARK : AppColors.SUCCESS),
-          softBackground: isDark ? null : (isStarAdmin ? AppColors.STAR_TEAL.withAlpha(20) : AppColors.LIGHT_SUCCESS_SOFT),
-          isTrendPositive: false,
+          icon: LucideIcons.userCheck,
+          color: AppColors.ROYAL_ACCENT,
         );
       case 3:
-        return KpiCard(
+        return _ModernKpiCard(
           title: 'Low Stock',
           value: kpi.lowStockItems.toString(),
-          icon: LucideIcons.packageMinus,
-          accentColor: isStarAdmin ? AppColors.STAR_YELLOW : (isDark ? AppColors.WARNING_DARK : AppColors.WARNING),
-          softBackground: isDark ? null : (isStarAdmin ? AppColors.STAR_YELLOW.withAlpha(20) : AppColors.LIGHT_WARNING_SOFT),
+          icon: LucideIcons.package2,
+          color: Colors.amber,
         );
       case 4:
-        return KpiCard(
+        return _ModernKpiCard(
           title: 'Supplier Dues',
           value: 'Rs ${kpi.totalSupplierDues.toStringAsFixed(0)}',
           icon: LucideIcons.wallet,
-          accentColor: AppColors.DANGER,
-          softBackground: isDark ? null : AppColors.DANGER.withValues(alpha: 0.1),
-          isTrendPositive: false,
+          color: Colors.red,
         );
       default:
         return const SizedBox();
     }
+  }
+}
+
+class _ModernKpiCard extends StatelessWidget {
+  final String title;
+  final String value;
+  final IconData icon;
+  final Color color;
+  final String? trend;
+
+  const _ModernKpiCard({required this.title, required this.value, required this.icon, required this.color, this.trend});
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Container(
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        color: theme.colorScheme.surface,
+        borderRadius: BorderRadius.circular(24),
+        border: Border.all(color: theme.dividerColor.withOpacity(0.05)),
+        boxShadow: [
+          BoxShadow(
+            color: color.withOpacity(0.05),
+            blurRadius: 20,
+            offset: const Offset(0, 10),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Container(
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(
+                  color: color.withOpacity(0.1),
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                child: Icon(icon, color: color, size: 20),
+              ),
+              if (trend != null)
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                  decoration: BoxDecoration(
+                    color: AppColors.ROYAL_ACCENT.withOpacity(0.1),
+                    borderRadius: BorderRadius.circular(20),
+                  ),
+                  child: Row(
+                    children: [
+                      const Icon(LucideIcons.trendingUp, size: 10, color: AppColors.ROYAL_ACCENT),
+                      const SizedBox(width: 4),
+                      Text(trend!, style: GoogleFonts.inter(fontSize: 10, fontWeight: FontWeight.bold, color: AppColors.ROYAL_ACCENT)),
+                    ],
+                  ),
+                ),
+            ],
+          ),
+          const SizedBox(height: 16),
+          Text(value, style: GoogleFonts.outfit(fontSize: 22, fontWeight: FontWeight.bold)),
+          const SizedBox(height: 4),
+          Text(title, style: GoogleFonts.inter(fontSize: 12, color: theme.colorScheme.onSurface.withOpacity(0.5))),
+        ],
+      ),
+    );
   }
 }
 
@@ -412,15 +465,13 @@ class _SalesByCategoryTodayCard extends StatelessWidget {
   }
 
   Color _getChartColor(BuildContext context, int index) {
-    final theme = Theme.of(context);
-    final isStarAdmin = theme.primaryColor == AppColors.STAR_PRIMARY;
-
-    if (isStarAdmin) {
-      final colors = [AppColors.STAR_PRIMARY, AppColors.STAR_BLUE, AppColors.STAR_TEAL, AppColors.STAR_YELLOW];
-      return colors[index % colors.length];
-    }
-
-    final colors = [AppColors.primary, AppColors.success, AppColors.info, AppColors.warning, AppColors.danger];
+    final colors = [
+      AppColors.ROYAL_BRAND,
+      AppColors.ROYAL_ACCENT,
+      AppColors.INFO,
+      AppColors.WARNING,
+      AppColors.DANGER,
+    ];
     return colors[index % colors.length];
   }
 }

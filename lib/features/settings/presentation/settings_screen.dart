@@ -1,7 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:google_fonts/google_fonts.dart';
+import 'package:intl/intl.dart';
 import 'package:lucide_icons/lucide_icons.dart';
 import 'package:provider/provider.dart';
-import 'package:intl/intl.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:share_plus/share_plus.dart';
 
@@ -44,10 +45,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
     return Column(
       children: [
-        GlassHeader(
-          title: 'Settings',
-          subtitle: 'Configure your point of sale preferences',
-        ),
+        const SizedBox(height: 8),
         Expanded(
           child: isMobile 
             ? _buildMobileLayout(context, settings)
@@ -59,28 +57,71 @@ class _SettingsScreenState extends State<SettingsScreen> {
   Widget _buildMobileLayout(BuildContext context, SettingsProvider settings) {
     final auth = context.watch<AuthProvider>();
     return ListView(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
       children: [
-        _buildMobileNavTile(context, LucideIcons.store, 'Store Information', 0),
-        _buildMobileNavTile(context, LucideIcons.receipt, 'Receipt Options', 1),
-        _buildMobileNavTile(context, LucideIcons.creditCard, 'Payment Methods', 2),
-        _buildMobileNavTile(context, LucideIcons.palette, 'Appearance', 3),
-        _buildMobileNavTile(context, LucideIcons.database, 'Backup & Restore', 4),
-        _buildMobileNavTile(context, LucideIcons.smartphone, 'Companion App', 5),
+        _buildMobileNavTile(context, LucideIcons.store, 'Store Information', 0, Colors.blue),
+        _buildMobileNavTile(context, LucideIcons.receipt, 'Receipt Options', 1, Colors.orange),
+        _buildMobileNavTile(context, LucideIcons.creditCard, 'Payment Methods', 2, Colors.green),
+        _buildMobileNavTile(context, LucideIcons.palette, 'Appearance', 3, Colors.purple),
+        _buildMobileNavTile(context, LucideIcons.database, 'Backup & Restore', 4, Colors.amber),
+        _buildMobileNavTile(context, LucideIcons.smartphone, 'Companion App', 5, Colors.indigo),
         if (auth.currentUser?.role == UserRole.admin)
-          _buildMobileNavTile(context, LucideIcons.users, 'User Management', 6),
+          _buildMobileNavTile(context, LucideIcons.users, 'User Management', 6, Colors.teal),
+        const SizedBox(height: 24),
+        Center(
+          child: Text(
+            'Version 1.2.0-Royal',
+            style: GoogleFonts.inter(fontSize: 12, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.3)),
+          ),
+        ),
       ],
     );
   }
 
-  Widget _buildMobileNavTile(BuildContext context, IconData icon, String label, int index) {
-    return ModernCard(
+  Widget _buildMobileNavTile(BuildContext context, IconData icon, String label, int index, Color accentColor) {
+    final theme = Theme.of(context);
+    return Container(
       margin: const EdgeInsets.only(bottom: 12),
-      onTap: () => Navigator.push(context, MaterialPageRoute(builder: (context) => _SettingsSubPage(title: label, tabIndex: index))),
-      child: ListTile(
-        leading: Icon(icon, color: Theme.of(context).primaryColor),
-        title: Text(label, style: const TextStyle(fontWeight: FontWeight.bold)),
-        trailing: const Icon(LucideIcons.chevronRight, size: 18),
+      decoration: BoxDecoration(
+        color: theme.colorScheme.surface,
+        borderRadius: BorderRadius.circular(20),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withOpacity(0.02),
+            blurRadius: 10,
+            offset: const Offset(0, 4),
+          ),
+        ],
+      ),
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: () => Navigator.push(context, MaterialPageRoute(builder: (context) => _SettingsSubPage(title: label, tabIndex: index))),
+          borderRadius: BorderRadius.circular(20),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+            child: Row(
+              children: [
+                Container(
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: accentColor.withOpacity(0.1),
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                  child: Icon(icon, color: accentColor, size: 20),
+                ),
+                const SizedBox(width: 16),
+                Expanded(
+                  child: Text(
+                    label,
+                    style: GoogleFonts.outfit(fontWeight: FontWeight.bold, fontSize: 16),
+                  ),
+                ),
+                Icon(LucideIcons.chevronRight, size: 18, color: theme.colorScheme.onSurface.withOpacity(0.2)),
+              ],
+            ),
+          ),
+        ),
       ),
     );
   }
@@ -140,7 +181,12 @@ class _SettingsSubPage extends StatelessWidget {
   Widget build(BuildContext context) {
     final settings = context.watch<SettingsProvider>();
     return Scaffold(
-      appBar: AppBar(title: Text(title)),
+      appBar: AppBar(
+        title: Text(title, style: GoogleFonts.outfit(fontWeight: FontWeight.bold)),
+        elevation: 0,
+        backgroundColor: Colors.transparent,
+        foregroundColor: Theme.of(context).colorScheme.onSurface,
+      ),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(24),
         child: Column(
@@ -169,41 +215,77 @@ class _StoreInfoPanel extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text('Store Information', style: Theme.of(context).textTheme.displaySmall),
-        const SizedBox(height: 8),
+        Text('Store Information', style: GoogleFonts.outfit(fontSize: 24, fontWeight: FontWeight.bold)),
+        const SizedBox(height: 4),
         Text('Customize the details shown on receipts and reports.',
-            style: TextStyle(color: Theme.of(context).colorScheme.secondary)),
-        const SizedBox(height: 32),
-        ModernCard(
-          padding: const EdgeInsets.all(32),
+            style: GoogleFonts.inter(fontSize: 13, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.5))),
+        const SizedBox(height: 24),
+        Container(
+          padding: const EdgeInsets.all(24),
+          decoration: BoxDecoration(
+            color: Theme.of(context).colorScheme.surface,
+            borderRadius: BorderRadius.circular(24),
+            border: Border.all(color: Theme.of(context).dividerColor.withOpacity(0.05)),
+          ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              CustomTextField(
-                label: 'Store Name',
+              _buildModernField(
+                context, 
+                label: 'Store Name', 
                 initialValue: settings.storeName,
                 onChanged: (v) => settings.updateStoreInfo(name: v),
               ),
-              const SizedBox(height: 24),
-              CustomTextField(
-                label: 'Address',
+              const SizedBox(height: 20),
+              _buildModernField(
+                context, 
+                label: 'Address', 
                 initialValue: settings.storeAddress,
                 onChanged: (v) => settings.updateStoreInfo(address: v),
               ),
-              const SizedBox(height: 24),
-              CustomTextField(
-                label: 'Phone Number',
+              const SizedBox(height: 20),
+              _buildModernField(
+                context, 
+                label: 'Phone Number', 
                 initialValue: settings.storePhone,
                 onChanged: (v) => settings.updateStoreInfo(phone: v),
               ),
-              const SizedBox(height: 24),
-              CustomTextField(
-                label: 'Tax Rate (%)',
+              const SizedBox(height: 20),
+              _buildModernField(
+                context, 
+                label: 'Tax Rate (%)', 
                 initialValue: settings.taxRate.toString(),
                 keyboardType: TextInputType.number,
                 onChanged: (v) => settings.updateStoreInfo(tax: double.tryParse(v)),
               ),
             ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildModernField(BuildContext context, {required String label, required String initialValue, required Function(String) onChanged, TextInputType? keyboardType}) {
+    final theme = Theme.of(context);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(label, style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.bold, color: theme.colorScheme.primary)),
+        const SizedBox(height: 8),
+        Container(
+          decoration: BoxDecoration(
+            color: theme.colorScheme.primary.withOpacity(0.03),
+            borderRadius: BorderRadius.circular(12),
+          ),
+          child: TextFormField(
+            initialValue: initialValue,
+            onChanged: onChanged,
+            keyboardType: keyboardType,
+            style: GoogleFonts.inter(fontSize: 14),
+            decoration: const InputDecoration(
+              border: InputBorder.none,
+              contentPadding: EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+            ),
           ),
         ),
       ],
@@ -220,26 +302,44 @@ class _ReceiptOptionsPanel extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text('Receipt Options', style: Theme.of(context).textTheme.displaySmall),
-        const SizedBox(height: 8),
-        Text('Configure your invoice layout and messages.', style: TextStyle(color: Theme.of(context).colorScheme.secondary)),
-        const SizedBox(height: 32),
-        ModernCard(
-          padding: const EdgeInsets.all(32),
+        Text('Receipt Options', style: GoogleFonts.outfit(fontSize: 24, fontWeight: FontWeight.bold)),
+        const SizedBox(height: 4),
+        Text('Configure your invoice layout and messages.', 
+            style: GoogleFonts.inter(fontSize: 13, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.5))),
+        const SizedBox(height: 24),
+        Container(
+          padding: const EdgeInsets.all(24),
+          decoration: BoxDecoration(
+            color: Theme.of(context).colorScheme.surface,
+            borderRadius: BorderRadius.circular(24),
+            border: Border.all(color: Theme.of(context).dividerColor.withOpacity(0.05)),
+          ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              CustomTextField(
-                label: 'Custom Receipt Message',
-                hint: 'e.g. Hope you visit us again!',
-                maxLines: 3,
-                initialValue: settings.receiptCustomMessage,
-                onChanged: (v) => settings.updateReceiptMessage(v),
+              Text('Custom Footnote Message', style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.bold, color: Theme.of(context).colorScheme.primary)),
+              const SizedBox(height: 8),
+              Container(
+                decoration: BoxDecoration(
+                  color: Theme.of(context).colorScheme.primary.withOpacity(0.03),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: TextFormField(
+                  maxLines: 4,
+                  initialValue: settings.receiptCustomMessage,
+                  onChanged: (v) => settings.updateReceiptMessage(v),
+                  style: GoogleFonts.inter(fontSize: 14),
+                  decoration: const InputDecoration(
+                    hintText: 'e.g. Hope to see you soon!',
+                    border: InputBorder.none,
+                    contentPadding: EdgeInsets.all(16),
+                  ),
+                ),
               ),
               const SizedBox(height: 16),
               Text(
                 'This message will appear at the bottom of every printed invoice.',
-                style: Theme.of(context).textTheme.bodySmall,
+                style: GoogleFonts.inter(fontSize: 11, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.4)),
               ),
             ],
           ),
@@ -350,7 +450,7 @@ class _AppearancePanel extends StatelessWidget {
                     const SizedBox(height: 12),
                     _ThemeModeSelector(label: 'Dark', isSelected: themeProvider.themeMode == ThemeMode.dark, icon: LucideIcons.moon, onTap: () => themeProvider.setThemeMode(ThemeMode.dark)),
                     const SizedBox(height: 12),
-                    _ThemeModeSelector(label: 'StarAdmin', isSelected: themeProvider.themeMode == ThemeMode.system, icon: LucideIcons.monitor, onTap: () => themeProvider.setThemeMode(ThemeMode.system)),
+                    _ThemeModeSelector(label: 'Royal Auto', isSelected: themeProvider.themeMode == ThemeMode.system, icon: LucideIcons.monitor, onTap: () => themeProvider.setThemeMode(ThemeMode.system)),
                   ],
                 )
               : Row(
@@ -359,7 +459,7 @@ class _AppearancePanel extends StatelessWidget {
                     const SizedBox(width: 16),
                     Expanded(child: _ThemeModeSelector(label: 'Dark', isSelected: themeProvider.themeMode == ThemeMode.dark, icon: LucideIcons.moon, onTap: () => themeProvider.setThemeMode(ThemeMode.dark))),
                     const SizedBox(width: 16),
-                    Expanded(child: _ThemeModeSelector(label: 'StarAdmin', isSelected: themeProvider.themeMode == ThemeMode.system, icon: LucideIcons.monitor, onTap: () => themeProvider.setThemeMode(ThemeMode.system))),
+                    Expanded(child: _ThemeModeSelector(label: 'Royal Auto', isSelected: themeProvider.themeMode == ThemeMode.system, icon: LucideIcons.monitor, onTap: () => themeProvider.setThemeMode(ThemeMode.system))),
                   ],
                 ),
           ),
