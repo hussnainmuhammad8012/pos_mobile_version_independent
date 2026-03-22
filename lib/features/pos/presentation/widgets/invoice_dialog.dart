@@ -19,6 +19,8 @@ import '../../../../core/models/entities.dart';
 import '../../../../core/widgets/toast_notification.dart';
 import '../../application/pos_provider.dart';
 
+import '../../data/models/cart_item_model.dart';
+
 class InvoiceDialog extends StatefulWidget {
   final Transaction transaction;
   final List<CartItem> cartItems;

@@ -30,15 +30,11 @@ import 'core/features/notifications/application/notification_provider.dart';
 import 'features/analytics/data/analytics_repository.dart';
 import 'core/application/navigation_provider.dart';
 import 'core/application/global_search_provider.dart';
-import 'core/network/local_api_server.dart';
-import 'core/services/fcm_service.dart';
-import 'core/services/data_sync_service.dart';
 import 'package:tray_manager/tray_manager.dart';
 
 import 'core/repositories/supplier_repository.dart';
 import 'features/suppliers/application/suppliers_provider.dart';
 import 'features/auth/application/auth_provider.dart';
-import 'features/auth/application/auth_service.dart';
 import 'features/auth/presentation/screens/login_screen.dart';
 import 'features/auth/presentation/screens/license_screen.dart';
 import 'features/auth/presentation/screens/consent_screen.dart';
@@ -90,27 +86,28 @@ class UtilityStorePosApp extends StatelessWidget {
         Provider<SupplierRepository>.value(value: supplierRepo),
         
         // Providers
-        ChangeNotifierProvider(create: (_) => DataSyncService()),
-        ChangeNotifierProvider(create: (context) => PosProvider(transactionRepo, context.read<DataSyncService>())),
+        ChangeNotifierProvider(create: (_) {
+          final s = SettingsProvider(prefs);
+          s.checkAndPerformAutoBackup(); // Daily auto-backup check
+          return s;
+        }),
+        ChangeNotifierProvider(create: (context) => PosProvider(transactionRepo, context.read<SettingsProvider>())),
         ChangeNotifierProvider(
           create: (context) => InventoryProvider(
             categoryRepository: categoryRepo,
             productRepository: productRepo,
-            syncService: context.read<DataSyncService>(),
           ),
         ),
         ChangeNotifierProvider(
           create: (context) => StockProvider(
             cartonRepository: cartonRepo,
             movementRepository: movementRepo,
-            syncService: context.read<DataSyncService>(),
           ),
         ),
         ChangeNotifierProvider(create: (_) => CustomersProvider(repository: customerRepo)),
         ChangeNotifierProvider(
           create: (context) => SuppliersProvider(
             repository: supplierRepo,
-            syncService: context.read<DataSyncService>(),
           ),
         ),
         ChangeNotifierProvider(create: (_) => CreditLedgerProvider(creditLedgerRepo)),
@@ -118,16 +115,11 @@ class UtilityStorePosApp extends StatelessWidget {
           create: (context) => AnalyticsProvider(
             analyticsRepository: AnalyticsRepository(),
             transactionRepository: transactionRepo,
-            syncService: context.read<DataSyncService>(),
           ),
         ),
         ChangeNotifierProvider(create: (_) => TransactionsProvider()),
         ChangeNotifierProvider(create: (_) => ThemeProvider()),
-        ChangeNotifierProvider(create: (_) {
-          final s = SettingsProvider(prefs);
-          s.checkAndPerformAutoBackup(); // Daily auto-backup check
-          return s;
-        }),
+        ChangeNotifierProvider(create: (_) => ThemeProvider()),
         ChangeNotifierProvider(create: (context) {
           final p = NotificationProvider(context.read<NotificationRepository>());
           p.checkOverdueCredits(); // Trigger check on start
@@ -169,82 +161,16 @@ class _AppBootstrapper extends StatefulWidget {
 }
 
 class _AppBootstrapperState extends State<_AppBootstrapper> {
-  Timer? _reportTimer;
-  String? _lastScheduledTime;
-
   @override
   void initState() {
     super.initState();
     if (!kIsWeb && (Platform.isWindows || Platform.isMacOS || Platform.isLinux)) {
       _initTray();
     }
-    _initLocalServerAndFCM();
+    context.read<AuthProvider>().checkLicense();
   }
 
-  Future<void> _initLocalServerAndFCM() async {
-    final settings = context.read<SettingsProvider>();
-    final auth = context.read<AuthProvider>();
-    
-    auth.checkLicense();
-    
-    final fcmService = FCMService(
-      productRepository: widget.productRepo,
-      transactionRepository: widget.transactionRepo,
-      analyticsRepository: AnalyticsRepository(),
-      settingsProvider: settings,
-    );
 
-    final server = LocalApiServer();
-    server.setServices(
-      productRepository: widget.productRepo,
-      categoryRepository: widget.categoryRepo,
-      cartonRepository: context.read<CartonRepository>(),
-      supplierRepository: context.read<SupplierRepository>(),
-      analyticsRepository: AnalyticsRepository(),
-      transactionRepository: widget.transactionRepo,
-      settingsProvider: settings,
-      fcmService: fcmService,
-      dataSyncService: context.read<DataSyncService>(),
-      authService: AuthService(),
-    );
-
-    if (settings.isServerEnabled) {
-      await server.start();
-    }
-
-    _scheduleDailySummary(fcmService);
-    settings.addListener(() {
-      if (_lastScheduledTime != settings.dailyReportTime) {
-        _scheduleDailySummary(fcmService);
-      }
-    });
-  }
-
-  void _scheduleDailySummary(FCMService fcm) {
-    _reportTimer?.cancel();
-    
-    final settings = context.read<SettingsProvider>();
-    _lastScheduledTime = settings.dailyReportTime;
-    final now = DateTime.now();
-    
-    final timeParts = settings.dailyReportTime.split(':');
-    final hour = int.parse(timeParts[0]);
-    final minute = int.parse(timeParts[1]);
-
-    var scheduledTime = DateTime(now.year, now.month, now.day, hour, minute);
-    if (now.isAfter(scheduledTime)) {
-      scheduledTime = scheduledTime.add(const Duration(days: 1));
-    }
-
-    final delay = scheduledTime.difference(now);
-    
-    _reportTimer = Timer(delay, () async {
-      if (settings.dailyReportEnabled) {
-        await fcm.sendDailySummary();
-      }
-      _scheduleDailySummary(fcm);
-    });
-  }
 
   Future<void> _initTray() async {
     try {

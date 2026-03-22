@@ -38,15 +38,11 @@ dependencies:
   url_launcher: ^6.3.2
   tray_manager: ^0.5.2
   http: ^1.2.1
-  googleapis_auth: ^1.6.0
   barcode_widget: ^2.0.4
   barcode: ^2.2.3
   mobile_scanner: ^6.0.0
 
   # Networking
-  shelf: ^1.4.1
-  shelf_router: ^1.1.4
-  qr_flutter: ^4.1.0
   screenshot: ^3.0.0
   share_plus: ^12.0.1
   path_provider: ^2.1.5
@@ -63,4 +59,3 @@ flutter:
   assets:
     - assets/images/
     - assets/icons/
-    - assets/fcm/

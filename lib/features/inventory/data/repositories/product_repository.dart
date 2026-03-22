@@ -4,6 +4,7 @@ import '../../../../core/database/app_database.dart';
 import '../models/product_model.dart';
 import '../models/product_summary_model.dart';
 import '../models/product_variant_model.dart';
+import '../models/product_unit_model.dart';
 import '../models/stock_level_model.dart';
 
 class ProductRepository {
@@ -128,16 +129,368 @@ class ProductRepository {
   }
 
   Future<String?> getPrimaryVariantId(String productId) async {
+    final cleanId = productId.trim();
+    // 1. Try exact match (active)
     final results = await _db.query(
       'product_variants',
       columns: ['id'],
       where: 'product_id = ? AND is_active = 1',
+      whereArgs: [cleanId],
+      limit: 1,
+    );
+    if (results.isNotEmpty) return results.first['id'] as String;
+
+    // 2. Try case-insensitive match (active)
+    final resultsCI = await _db.rawQuery(
+      'SELECT id FROM product_variants WHERE product_id = ? COLLATE NOCASE AND is_active = 1 LIMIT 1',
+      [cleanId],
+    );
+    if (resultsCI.isNotEmpty) return resultsCI.first['id'] as String;
+
+    // 3. Fallback to ANY variant for this product
+    final anyVariant = await _db.query(
+      'product_variants',
+      columns: ['id'],
+      where: 'product_id = ?',
+      whereArgs: [cleanId],
+      limit: 1,
+    );
+    if (anyVariant.isNotEmpty) return anyVariant.first['id'] as String;
+
+    // 4. AUTO-REPAIR: If product exists but has NO variant, create a default one
+    final productCheck = await _db.query('products', where: 'id = ?', whereArgs: [cleanId]);
+    if (productCheck.isNotEmpty) {
+      print('REPAIR: Product $cleanId exists but has NO variants. Creating default...');
+      final product = productCheck.first;
+      final newVariantId = 'var_repair_${DateTime.now().millisecondsSinceEpoch}';
+      
+      await _db.transaction((txn) async {
+        await txn.insert('product_variants', {
+          'id': newVariantId,
+          'product_id': cleanId,
+          'variant_name': 'Default',
+          'sku': '${product['base_sku']}-DEF-${DateTime.now().millisecond}',
+          'cost_price': 0.0,
+          'retail_price': 0.0,
+          'is_active': 1,
+          'created_at': DateTime.now().toIso8601String(),
+          'updated_at': DateTime.now().toIso8601String(),
+        });
+        
+        await txn.insert('stock_levels', {
+          'id': 'stk_repair_${DateTime.now().millisecondsSinceEpoch}',
+          'product_variant_id': newVariantId,
+          'total_pieces': 0,
+          'available_pieces': 0,
+          'low_stock_threshold': 10,
+          'created_at': DateTime.now().toIso8601String(),
+          'updated_at': DateTime.now().toIso8601String(),
+        });
+      });
+      return newVariantId;
+    }
+
+    return null;
+  }
+
+  /// ==========================================
+  /// MULTI-UOM SPECIFIC METHODS
+  /// ==========================================
+
+  /// Creates a product along with multiple UOMs (base unit + multipliers) and initial stock level.
+  Future<String> createProductWithUoms({
+    required String categoryId,
+    required String name,
+    required String baseSku,
+    String? description,
+    String? supplierId,
+    required ProductUnit baseUnit,
+    List<ProductUnit> multiplierUnits = const [],
+    int initialBaseStock = 0,
+    int lowStockThreshold = 10,
+  }) async {
+    return await _db.transaction((txn) async {
+      final now = DateTime.now().toIso8601String();
+      final productId = 'prod_${DateTime.now().millisecondsSinceEpoch}';
+      
+      // 1. Create Product
+      await txn.insert('products', {
+        'id': productId,
+        'category_id': categoryId,
+        'name': name,
+        'description': description,
+        'base_sku': baseSku,
+        'unit_type': baseUnit.unitName, // Fallback for backwards compatibility
+        'supplier_id': supplierId,
+        'is_active': 1,
+        'created_at': now,
+        'updated_at': now,
+      });
+
+      // 2. Insert Base Unit
+      await txn.insert('product_units', {
+        'id': baseUnit.id,
+        'product_id': productId,
+        'unit_name': baseUnit.unitName,
+        'conversion_rate': baseUnit.conversionRate,
+        'is_base_unit': 1,
+        'barcode': baseUnit.barcode,
+        'qr_code': baseUnit.qrCode,
+        'cost_price': baseUnit.costPrice,
+        'retail_price': baseUnit.retailPrice,
+        'wholesale_price': baseUnit.wholesalePrice,
+        'mrp': baseUnit.mrp,
+        'is_active': 1,
+        'created_at': now,
+        'updated_at': now,
+      });
+
+      // 3. Insert Multiplier Units
+      for (final unit in multiplierUnits) {
+        await txn.insert('product_units', {
+          'id': unit.id,
+          'product_id': productId,
+          'unit_name': unit.unitName,
+          'conversion_rate': unit.conversionRate,
+          'is_base_unit': 0,
+          'barcode': unit.barcode,
+          'qr_code': unit.qrCode,
+          'cost_price': unit.costPrice,
+          'retail_price': unit.retailPrice,
+          'wholesale_price': unit.wholesalePrice,
+          'mrp': unit.mrp,
+          'is_active': 1,
+          'created_at': now,
+          'updated_at': now,
+        });
+      }
+
+      // 4. Create Primary Variant for Stock tracking
+      final variantId = 'v_${DateTime.now().millisecondsSinceEpoch}';
+      await txn.insert('product_variants', {
+        'id': variantId,
+        'product_id': productId,
+        'variant_name': 'Primary (${baseUnit.unitName})',
+        'sku': baseSku,
+        'cost_price': baseUnit.costPrice,
+        'retail_price': baseUnit.retailPrice,
+        'wholesale_price': baseUnit.wholesalePrice,
+        'mrp': baseUnit.mrp,
+        'barcode': baseUnit.barcode,
+        'qr_code': baseUnit.qrCode,
+        'is_active': 1,
+        'created_at': now,
+        'updated_at': now,
+      });
+
+      // 5. Create Stock Level
+      final stockId = 'stk_${DateTime.now().millisecondsSinceEpoch}';
+      await txn.insert('stock_levels', {
+        'id': stockId,
+        'product_variant_id': variantId, 
+        'total_pieces': initialBaseStock,
+        'total_cartons': 0,
+        'reserved_pieces': 0,
+        'available_pieces': initialBaseStock,
+        'low_stock_threshold': lowStockThreshold,
+        'reorder_point': lowStockThreshold * 2,
+        'is_low_stock_warning': initialBaseStock <= lowStockThreshold ? 1 : 0,
+        'created_at': now,
+        'updated_at': now,
+      });
+
+      // 5. Record Initial Stock Movement
+      if (initialBaseStock > 0) {
+        await txn.insert('stock_movements', {
+          'id': 'mov_${DateTime.now().microsecondsSinceEpoch}',
+          'product_variant_id': variantId,
+          'movement_type': 'IN',
+          'quantity_change': initialBaseStock,
+          'quantity_before': 0,
+          'quantity_after': initialBaseStock,
+          'reason': 'Initial Stock Configured via UOM',
+          'created_at': now,
+        });
+      }
+
+      return productId;
+    });
+  }
+
+  Future<List<ProductUnit>> getUnitsByProductId(String productId) async {
+    final results = await _db.query(
+      'product_units',
+      where: 'product_id = ? AND is_active = 1',
+      whereArgs: [productId],
+      orderBy: 'conversion_rate ASC',
+    );
+    return results.map((e) => ProductUnit.fromJson(e)).toList();
+  }
+
+  Future<ProductUnit?> getUnitByBarcode(String barcode) async {
+    final result = await _db.query(
+      'product_units',
+      where: 'barcode = ? AND is_active = 1',
+      whereArgs: [barcode],
+    );
+    if (result.isEmpty) return null;
+    return ProductUnit.fromJson(result.first);
+  }
+
+  Future<ProductUnit?> getBaseUnitByProductId(String productId) async {
+    final result = await _db.query(
+      'product_units',
+      where: 'product_id = ? AND is_base_unit = 1 AND is_active = 1',
       whereArgs: [productId],
       limit: 1,
     );
-    if (results.isEmpty) return null;
-    return results.first['id'] as String;
+    if (result.isEmpty) return null;
+    return ProductUnit.fromJson(result.first);
   }
+
+  Future<void> updateProductWithUoms({
+    required String productId,
+    String? categoryId,
+    String? name,
+    String? baseSku,
+    String? description,
+    String? supplierId,
+    required ProductUnit baseUnit,
+    required List<ProductUnit> multiplierUnits,
+    int? manualBaseStockAdjust,
+    int? lowStockThreshold,
+  }) async {
+    await _db.transaction((txn) async {
+      final now = DateTime.now().toIso8601String();
+
+      // 1. Update Product
+      final pUpdates = <String, dynamic>{'updated_at': now};
+      if (categoryId != null) pUpdates['category_id'] = categoryId;
+      if (name != null) pUpdates['name'] = name;
+      if (baseSku != null) pUpdates['base_sku'] = baseSku;
+      if (description != null) pUpdates['description'] = description;
+      pUpdates['unit_type'] = baseUnit.unitName;
+      if (supplierId != null) pUpdates['supplier_id'] = supplierId.isEmpty ? null : supplierId;
+
+      await txn.update('products', pUpdates, where: 'id = ?', whereArgs: [productId]);
+
+      // 2. Upsert Base Unit
+      // We assume baseUnit.id already exists
+      await txn.update('product_units', {
+        'unit_name': baseUnit.unitName,
+        'conversion_rate': baseUnit.conversionRate,
+        'barcode': baseUnit.barcode,
+        'qr_code': baseUnit.qrCode,
+        'cost_price': baseUnit.costPrice,
+        'retail_price': baseUnit.retailPrice,
+        'wholesale_price': baseUnit.wholesalePrice,
+        'mrp': baseUnit.mrp,
+        'updated_at': now,
+      }, where: 'id = ?', whereArgs: [baseUnit.id]);
+
+      // 3. Sync Multiplier Units
+      // For simplicity, we can deactivate existing multiplier units and insert/update the ones passed in
+      // Deactivating all non-base units for this product
+      await txn.update('product_units', {
+        'is_active': 0,
+        'updated_at': now,
+      }, where: 'product_id = ? AND is_base_unit = 0', whereArgs: [productId]);
+
+      for (final unit in multiplierUnits) {
+        // Upsert by checking if it exists
+        final exists = await txn.query('product_units', where: 'id = ?', whereArgs: [unit.id]);
+        if (exists.isNotEmpty) {
+          await txn.update('product_units', {
+            'unit_name': unit.unitName,
+            'conversion_rate': unit.conversionRate,
+            'barcode': unit.barcode,
+            'qr_code': unit.qrCode,
+            'cost_price': unit.costPrice,
+            'retail_price': unit.retailPrice,
+            'wholesale_price': unit.wholesalePrice,
+            'mrp': unit.mrp,
+            'is_active': 1,
+            'updated_at': now,
+          }, where: 'id = ?', whereArgs: [unit.id]);
+        } else {
+          await txn.insert('product_units', {
+            'id': unit.id,
+            'product_id': productId,
+            'unit_name': unit.unitName,
+            'conversion_rate': unit.conversionRate,
+            'is_base_unit': 0,
+            'barcode': unit.barcode,
+            'qr_code': unit.qrCode,
+            'cost_price': unit.costPrice,
+            'retail_price': unit.retailPrice,
+            'wholesale_price': unit.wholesalePrice,
+            'mrp': unit.mrp,
+            'is_active': 1,
+            'created_at': now,
+            'updated_at': now,
+          });
+        }
+      }
+
+      // Mirror price updates to primary variant
+      final variants = await txn.query('product_variants', where: 'product_id = ? AND is_active = 1', whereArgs: [productId]);
+      String primaryVariantId = baseUnit.id;
+      if (variants.isNotEmpty) {
+        primaryVariantId = variants.first['id'] as String;
+        await txn.update('product_variants', {
+          'cost_price': baseUnit.costPrice,
+          'retail_price': baseUnit.retailPrice,
+          'wholesale_price': baseUnit.wholesalePrice,
+          'mrp': baseUnit.mrp,
+          'barcode': baseUnit.barcode,
+          'qr_code': baseUnit.qrCode,
+          'updated_at': now,
+        }, where: 'id = ?', whereArgs: [primaryVariantId]);
+      }
+
+      // 4. Update Stock Level
+      final sUpdates = <String, dynamic>{'updated_at': now};
+      if (manualBaseStockAdjust != null) {
+        sUpdates['total_pieces'] = manualBaseStockAdjust;
+        sUpdates['available_pieces'] = manualBaseStockAdjust;
+      }
+      if (lowStockThreshold != null) {
+        sUpdates['low_stock_threshold'] = lowStockThreshold;
+      }
+
+      if (sUpdates.length > 1) {
+        final stocks = await txn.query('stock_levels', where: 'product_variant_id = ?', whereArgs: [primaryVariantId]);
+        int prevStock = 0;
+        
+        if (stocks.isNotEmpty) {
+           prevStock = (stocks.first['available_pieces'] as int?) ?? 0;
+           final int currStock = manualBaseStockAdjust ?? prevStock;
+           final int currThreshold = lowStockThreshold ?? (stocks.first['low_stock_threshold'] as int?) ?? 0;
+           sUpdates['is_low_stock_warning'] = currStock <= currThreshold ? 1 : 0;
+        }
+
+        if (manualBaseStockAdjust != null && manualBaseStockAdjust != prevStock) {
+           final int diff = manualBaseStockAdjust - prevStock;
+           await txn.insert('stock_movements', {
+             'id': 'mov_${DateTime.now().microsecondsSinceEpoch}',
+             'product_variant_id': primaryVariantId,
+             'movement_type': diff > 0 ? 'ADJUSTMENT' : 'OUT',
+             'quantity_change': diff,
+             'quantity_before': prevStock,
+             'quantity_after': manualBaseStockAdjust,
+             'reason': 'Manual Adjustment from Product UOM Form',
+             'created_at': now,
+           });
+        }
+
+        await txn.update('stock_levels', sUpdates, where: 'product_variant_id = ?', whereArgs: [primaryVariantId]);
+      }
+    });
+  }
+
+  /// ==========================================
+  /// END MULTI-UOM METHODS
+  /// ==========================================
 
   // Update product, its primary variant, and its stock level
   Future<void> updateProduct(String id, {
@@ -324,20 +677,44 @@ class ProductRepository {
       SELECT 
         p.*,
         c.name as category_name,
-        MIN(v.retail_price) as min_price,
-        MAX(v.retail_price) as max_price,
-        MIN(v.cost_price) as cost_price,
-        MIN(v.wholesale_price) as wholesale_price,
-        MIN(v.mrp) as mrp,
-        MAX(v.barcode) as barcode,
-        MAX(v.qr_code) as qr_code,
-        SUM(s.available_pieces) as total_stock,
-        MAX(s.low_stock_threshold) as low_stock_threshold,
-        MAX(s.is_low_stock_warning) as is_low_stock_warning
+        COALESCE(
+          (SELECT MIN(retail_price) FROM product_variants WHERE product_id = p.id AND is_active = 1),
+          (SELECT MIN(retail_price) FROM product_units WHERE product_id = p.id AND is_active = 1),
+          0
+        ) as min_price,
+        COALESCE(
+          (SELECT MAX(retail_price) FROM product_variants WHERE product_id = p.id AND is_active = 1),
+          (SELECT MAX(retail_price) FROM product_units WHERE product_id = p.id AND is_active = 1),
+          0
+        ) as max_price,
+        (SELECT MIN(cost_price) FROM product_variants WHERE product_id = p.id AND is_active = 1) as cost_price,
+        (SELECT MIN(wholesale_price) FROM product_variants WHERE product_id = p.id AND is_active = 1) as wholesale_price,
+        (SELECT MIN(mrp) FROM product_variants WHERE product_id = p.id AND is_active = 1) as mrp,
+        COALESCE(
+          (SELECT barcode FROM product_variants WHERE product_id = p.id AND is_active = 1 LIMIT 1),
+          (SELECT barcode FROM product_units WHERE product_id = p.id AND is_active = 1 LIMIT 1)
+        ) as barcode,
+        COALESCE(
+          (SELECT qr_code FROM product_variants WHERE product_id = p.id AND is_active = 1 LIMIT 1),
+          (SELECT qr_code FROM product_units WHERE product_id = p.id AND is_active = 1 LIMIT 1)
+        ) as qr_code,
+        COALESCE(
+          (SELECT SUM(available_pieces) FROM stock_levels WHERE product_variant_id IN (SELECT id FROM product_variants WHERE product_id = p.id AND is_active = 1)),
+          (SELECT SUM(available_pieces) FROM stock_levels WHERE product_variant_id IN (SELECT id FROM product_units WHERE product_id = p.id AND is_active = 1)),
+          0
+        ) as total_stock,
+        COALESCE(
+          (SELECT MAX(low_stock_threshold) FROM stock_levels WHERE product_variant_id IN (SELECT id FROM product_variants WHERE product_id = p.id AND is_active = 1)),
+          (SELECT MAX(low_stock_threshold) FROM stock_levels WHERE product_variant_id IN (SELECT id FROM product_units WHERE product_id = p.id AND is_active = 1)),
+          10
+        ) as low_stock_threshold,
+        COALESCE(
+          (SELECT MAX(is_low_stock_warning) FROM stock_levels WHERE product_variant_id IN (SELECT id FROM product_variants WHERE product_id = p.id AND is_active = 1)),
+          (SELECT MAX(is_low_stock_warning) FROM stock_levels WHERE product_variant_id IN (SELECT id FROM product_units WHERE product_id = p.id AND is_active = 1)),
+          0
+        ) as is_low_stock_warning
       FROM products p
       LEFT JOIN categories c ON p.category_id = c.id
-      LEFT JOIN product_variants v ON p.id = v.product_id AND v.is_active = 1
-      LEFT JOIN stock_levels s ON v.id = s.product_variant_id
       WHERE p.is_active = 1
     ''';
 
@@ -384,7 +761,23 @@ class ProductRepository {
 
     final result = await _db.rawQuery(query, args);
     
+    // Fetch all units for these products in one go to optimize
+    final productIds = result.map((r) => r['id'] as String).toList();
+    Map<String, List<ProductUnit>> unitMap = {};
+    if (productIds.isNotEmpty) {
+      final unitResults = await _db.query(
+        'product_units',
+        where: 'product_id IN (${productIds.map((_) => '?').join(',')}) AND is_active = 1',
+        whereArgs: productIds,
+      );
+      for (var unitJson in unitResults) {
+        final unit = ProductUnit.fromJson(unitJson);
+        unitMap.putIfAbsent(unit.productId, () => []).add(unit);
+      }
+    }
+
     return result.map((row) {
+      final productId = row['id'] as String;
       final product = Product.fromJson(row);
       return ProductSummary(
         product: product,
@@ -397,6 +790,7 @@ class ProductRepository {
         barcode: row['barcode'] as String?,
         qrCode: row['qr_code'] as String?,
         totalStock: (row['total_stock'] as num?)?.toInt() ?? 0,
+        units: unitMap[productId] ?? [],
         lowStockThreshold: (row['low_stock_threshold'] as num?)?.toInt() ?? 10,
         isLowStockWarning: (row['is_low_stock_warning'] as int?) == 1,
       );
@@ -405,19 +799,27 @@ class ProductRepository {
 
   // Get product with all variants
   Future<Map<String, dynamic>?> getProductWithVariants(String productId) async {
-    final productResult = await _db.query(
-      'products',
-      where: 'id = ?',
-      whereArgs: [productId],
+    final cleanId = productId.trim();
+    final productResult = await _db.rawQuery(
+      'SELECT * FROM products WHERE id = ? COLLATE NOCASE',
+      [cleanId],
     );
 
     if (productResult.isEmpty) return null;
 
-    final variants = await _db.query(
-      'product_variants',
-      where: 'product_id = ?',
-      whereArgs: [productId],
+    var variants = await _db.rawQuery(
+      'SELECT * FROM product_variants WHERE product_id = ? COLLATE NOCASE',
+      [cleanId],
     );
+
+    // AUTO-REPAIR: If zero variants, create a default one and re-query
+    if (variants.isEmpty) {
+      await getPrimaryVariantId(cleanId); // Triggers repair
+      variants = await _db.rawQuery(
+        'SELECT * FROM product_variants WHERE product_id = ? COLLATE NOCASE',
+        [cleanId],
+      );
+    }
 
     return {
       'product': Product.fromJson(productResult.first),
@@ -583,5 +985,37 @@ class ProductRepository {
         'created_at': now,
       });
     });
+  }
+
+  /// Formats a total number of pieces into a human-readable string based on available units.
+  /// Example: 10 pieces with a "Pet" unit (6 pieces) -> "1 Pet 4 Pieces"
+  Future<String> formatStockPieces(String productId, int totalPieces) async {
+    final units = await getUnitsByProductId(productId);
+    if (units.isEmpty) return totalPieces.toString();
+
+    // Sort units by conversion rate descending (largest first)
+    final sortedUnits = List<ProductUnit>.from(units)
+      ..sort((a, b) => b.conversionRate.compareTo(a.conversionRate));
+
+    List<String> parts = [];
+    int remaining = totalPieces;
+
+    for (final unit in sortedUnits) {
+      if (unit.conversionRate > 1 && remaining >= unit.conversionRate) {
+        int count = remaining ~/ unit.conversionRate;
+        remaining %= unit.conversionRate;
+        parts.add('$count ${unit.unitName}');
+      } else if (unit.isBaseUnit && remaining > 0) {
+        parts.add('$remaining ${unit.unitName}');
+        remaining = 0;
+      }
+    }
+
+    if (parts.isEmpty && totalPieces > 0) {
+      // Fallback if no base unit found but we have pieces
+      return '$totalPieces Pieces';
+    }
+
+    return parts.isEmpty ? '0' : parts.join(' ');
   }
 }

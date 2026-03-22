@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import '../data/analytics_repository.dart';
 import '../../../core/repositories/transaction_repository.dart';
-import '../../../core/services/data_sync_service.dart';
+
 import 'pdf_report_service.dart';
 
 class AnalyticsKpi {
@@ -27,25 +27,19 @@ class AnalyticsKpi {
 class AnalyticsProvider extends ChangeNotifier {
   final AnalyticsRepository _analyticsRepository;
   final TransactionRepository _transactionRepository;
-  final DataSyncService? _syncService;
 
   AnalyticsProvider({
     required AnalyticsRepository analyticsRepository,
     required TransactionRepository transactionRepository,
-    DataSyncService? syncService,
   })  : _analyticsRepository = analyticsRepository,
         _transactionRepository = transactionRepository,
-        _syncService = syncService,
         _pdfService = PdfReportService() {
     // Initial load
     refreshData();
-    // Listen to mobile updates
-    _syncService?.addListener(refreshData);
   }
 
   @override
   void dispose() {
-    _syncService?.removeListener(refreshData);
     super.dispose();
   }
 

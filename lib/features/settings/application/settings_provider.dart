@@ -32,15 +32,12 @@ class SettingsProvider extends ChangeNotifier {
   bool get autoBackupEnabled => _prefs.getBool('auto_backup_enabled') ?? true;
   String? get lastBackupDate => _prefs.getString('last_backup_date');
 
-  // Companion App Server Settings
-  bool get isServerEnabled => _prefs.getBool('is_server_enabled') ?? false;
-  int get sessionDurationHours => _prefs.getInt('session_duration_hours') ?? 24;
-  bool get dailyReportEnabled => _prefs.getBool('daily_report_enabled') ?? true;
-  String get dailyReportTime => _prefs.getString('daily_report_time') ?? '20:00';
-  String? get adminFcmToken => _prefs.getString('admin_fcm_token');
-
   // Supplier Settings
   bool get isSupplierLedgerEnabled => _prefs.getBool('is_supplier_ledger_enabled') ?? true;
+
+  // UOM Settings
+  bool get enableUomSystem => _prefs.getBool('enable_uom_system') ?? false;
+  bool get prorateUomRemainders => _prefs.getBool('prorate_uom_remainders') ?? true;
 
   final _backupService = DatabaseBackupService();
 
@@ -150,35 +147,22 @@ class SettingsProvider extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<void> setServerEnabled(bool enabled) async {
-    await _prefs.setBool('is_server_enabled', enabled);
-    notifyListeners();
-  }
 
-  Future<void> setSessionDuration(int hours) async {
-    await _prefs.setInt('session_duration_hours', hours);
-    notifyListeners();
-  }
-
-  Future<void> setDailyReportEnabled(bool enabled) async {
-    await _prefs.setBool('daily_report_enabled', enabled);
-    notifyListeners();
-  }
-
-  Future<void> setDailyReportTime(String time) async {
-    await _prefs.setString('daily_report_time', time);
-    notifyListeners();
-  }
-
-  Future<void> setAdminFcmToken(String token) async {
-    await _prefs.setString('admin_fcm_token', token);
-    notifyListeners();
-  }
 
   Future<void> setSupplierLedgerEnabled(bool enabled) async {
     await _prefs.setBool('is_supplier_ledger_enabled', enabled);
     notifyListeners();
     // Note: The logic to add a SYSTEM_NOTE to ledgers will be handled by the UI / SupplierProvider
     // when calling this method, as SettingsProvider shouldn't depend on SupplierRepository directly.
+  }
+
+  Future<void> setEnableUomSystem(bool enabled) async {
+    await _prefs.setBool('enable_uom_system', enabled);
+    notifyListeners();
+  }
+
+  Future<void> setProrateUomRemainders(bool enabled) async {
+    await _prefs.setBool('prorate_uom_remainders', enabled);
+    notifyListeners();
   }
 }

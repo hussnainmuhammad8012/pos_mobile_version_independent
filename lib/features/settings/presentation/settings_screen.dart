@@ -13,7 +13,6 @@ import '../../../core/widgets/glass_header.dart';
 import '../../../core/widgets/modern_card.dart';
 import '../../../core/widgets/toast_notification.dart';
 import '../application/settings_provider.dart';
-import 'widgets/companion_server_settings.dart';
 import '../../customers/application/customers_provider.dart';
 import '../../suppliers/application/suppliers_provider.dart';
 import '../../inventory/application/inventory_provider.dart';
@@ -36,7 +35,7 @@ class SettingsScreen extends StatefulWidget {
 }
 
 class _SettingsScreenState extends State<SettingsScreen> {
-  int _activeTab = 0; // 0: Store, 1: Receipt, 2: Payments, 3: Appearance, 4: Backup, 5: Companion, 6: Users
+  int _activeTab = 0; // 0: Store, 1: Receipt, 2: Payments, 3: Appearance, 4: Backup, 5: Users
 
   @override
   Widget build(BuildContext context) {
@@ -64,9 +63,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
         _buildMobileNavTile(context, LucideIcons.creditCard, 'Payment Methods', 2, Colors.green),
         _buildMobileNavTile(context, LucideIcons.palette, 'Appearance', 3, Colors.purple),
         _buildMobileNavTile(context, LucideIcons.database, 'Backup & Restore', 4, Colors.amber),
-        _buildMobileNavTile(context, LucideIcons.smartphone, 'Companion App', 5, Colors.indigo),
         if (auth.currentUser?.role == UserRole.admin)
-          _buildMobileNavTile(context, LucideIcons.users, 'User Management', 6, Colors.teal),
+          _buildMobileNavTile(context, LucideIcons.users, 'User Management', 5, Colors.teal),
         const SizedBox(height: 24),
         Center(
           child: Text(
@@ -142,9 +140,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
               _SettingsNavTile(icon: LucideIcons.creditCard, label: 'Payment Methods', isSelected: _activeTab == 2, onTap: () => setState(() => _activeTab = 2)),
               _SettingsNavTile(icon: LucideIcons.palette, label: 'Appearance', isSelected: _activeTab == 3, onTap: () => setState(() => _activeTab = 3)),
               _SettingsNavTile(icon: LucideIcons.database, label: 'Backup & Restore', isSelected: _activeTab == 4, onTap: () => setState(() => _activeTab = 4)),
-              _SettingsNavTile(icon: LucideIcons.smartphone, label: 'Companion App', isSelected: _activeTab == 5, onTap: () => setState(() => _activeTab = 5)),
               if (context.watch<AuthProvider>().currentUser?.role == UserRole.admin)
-                _SettingsNavTile(icon: LucideIcons.users, label: 'User Management', isSelected: _activeTab == 6, onTap: () => setState(() => _activeTab = 6)),
+                _SettingsNavTile(icon: LucideIcons.users, label: 'User Management', isSelected: _activeTab == 5, onTap: () => setState(() => _activeTab = 5)),
             ],
           ),
         ),
@@ -160,8 +157,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 if (_activeTab == 2) _PaymentMethodsPanel(settings: settings),
                 if (_activeTab == 3) const _AppearancePanel(),
                 if (_activeTab == 4) const _BackupRestorePanel(),
-                if (_activeTab == 5) const CompanionServerSettings(),
-                if (_activeTab == 6) const _UserManagementPanel(),
+                if (_activeTab == 5) const _UserManagementPanel(),
               ],
             ),
           ),
@@ -197,8 +193,7 @@ class _SettingsSubPage extends StatelessWidget {
             if (tabIndex == 2) _PaymentMethodsPanel(settings: settings),
             if (tabIndex == 3) const _AppearancePanel(),
             if (tabIndex == 4) const _BackupRestorePanel(),
-            if (tabIndex == 5) const CompanionServerSettings(),
-            if (tabIndex == 6) const _UserManagementPanel(),
+            if (tabIndex == 5) const _UserManagementPanel(),
           ],
         ),
       ),
@@ -257,6 +252,39 @@ class _StoreInfoPanel extends StatelessWidget {
                 initialValue: settings.taxRate.toString(),
                 keyboardType: TextInputType.number,
                 onChanged: (v) => settings.updateStoreInfo(tax: double.tryParse(v)),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 32),
+        Text('Inventory Settings', style: GoogleFonts.outfit(fontSize: 24, fontWeight: FontWeight.bold)),
+        const SizedBox(height: 4),
+        Text('Configure advanced inventory and unit tracking.',
+            style: GoogleFonts.inter(fontSize: 13, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.5))),
+        const SizedBox(height: 24),
+        Container(
+          padding: const EdgeInsets.all(24),
+          decoration: BoxDecoration(
+            color: Theme.of(context).colorScheme.surface,
+            borderRadius: BorderRadius.circular(24),
+            border: Border.all(color: Theme.of(context).dividerColor.withOpacity(0.05)),
+          ),
+          child: Column(
+            children: [
+              SwitchListTile(
+                title: Text('Enable Multi-UOM System', style: GoogleFonts.inter(fontWeight: FontWeight.bold)),
+                subtitle: Text('Track stock using Cartons, Boxes, and Pieces', style: GoogleFonts.inter(fontSize: 12)),
+                activeColor: Theme.of(context).colorScheme.primary,
+                value: settings.enableUomSystem,
+                onChanged: (v) => settings.setEnableUomSystem(v),
+              ),
+              const Divider(),
+              SwitchListTile(
+                title: Text('Prorate UOM Prices', style: GoogleFonts.inter(fontWeight: FontWeight.bold)),
+                subtitle: Text('Automatically calculate single piece prices from Carton cost', style: GoogleFonts.inter(fontSize: 12)),
+                activeColor: Theme.of(context).colorScheme.primary,
+                value: settings.prorateUomRemainders,
+                onChanged: settings.enableUomSystem ? (v) => settings.setProrateUomRemainders(v) : null,
               ),
             ],
           ),

@@ -25,6 +25,8 @@ import 'widgets/invoice_dialog.dart';
 import 'widgets/searchable_customer_dropdown.dart';
 import 'pos_scanner_screen.dart';
 
+import '../data/models/cart_item_model.dart';
+
 class PosScreen extends StatefulWidget {
   static const routeName = '/pos';
   final bool isVisible;

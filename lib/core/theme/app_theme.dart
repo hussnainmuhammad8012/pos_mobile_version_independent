@@ -67,6 +67,13 @@ class AppColors {
   static const darkBorder = DARK_BORDER;
   static const darkText = DARK_TEXT_PRIMARY;
   static const darkTextMuted = DARK_TEXT_SECONDARY;
+
+  // AppColors Legacy Aliases
+  static const STAR_PRIMARY = ROYAL_BRAND;
+  static const STAR_BACKGROUND = LIGHT_BACKGROUND;
+  static const STAR_BORDER = LIGHT_BORDER;
+  static const STAR_TEXT_SECONDARY = LIGHT_TEXT_SECONDARY;
+  static const STAR_TEXT = LIGHT_TEXT_PRIMARY;
 }
 
 class AppSpacing {

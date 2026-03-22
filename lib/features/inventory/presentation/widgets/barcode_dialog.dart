@@ -3,7 +3,7 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:lucide_icons/lucide_icons.dart';
 import 'package:barcode_widget/barcode_widget.dart';
-import 'package:qr_flutter/qr_flutter.dart';
+
 import 'package:printing/printing.dart';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
@@ -244,10 +244,11 @@ class _BarcodeDialogState extends State<BarcodeDialog> {
               style: const TextStyle(fontSize: 14, color: Colors.black, fontWeight: FontWeight.bold),
             ),
             const SizedBox(height: 32),
-            QrImageView(
+            BarcodeWidget(
+              barcode: Barcode.qrCode(),
               data: _qrData,
-              version: QrVersions.auto,
-              size: 160.0,
+              width: 160,
+              height: 160,
               backgroundColor: Colors.white,
             ),
             const SizedBox(height: 20),
